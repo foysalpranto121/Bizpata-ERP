@@ -1,6 +1,6 @@
 # Bizpata ERP: web app
 
-The React web app for Bizpata ERP (SRS section 6.2), for PC and phone browsers. It follows the SRS in `../doc/` and the Figma design in `../Figma/` (summary in `../Figma/DESIGN.md`).
+The React web app for Bizpata ERP (SRS section 6.2), for PC and phone browsers. It follows the SRS and the Figma design, which are kept outside this repository (next to it as `../doc/` and `../Figma/` on the development PC).
 
 **Status:** every one of the 52 menu screens is built, in English and Bangla, and the MD has a floating AI agent on every screen (see below). The backend is not connected yet. With mocks on, every `/api` call is answered in the browser by a demo server that checks permissions and validates input like the real one should.
 
@@ -15,9 +15,14 @@ npm install
 npm run dev        # http://localhost:5173 with demo data
 npm run check      # type-check, lint and tests
 npm run build      # production build in dist/ (no demo data, no mock code)
+npm run build:demo # demo build in dist/: runs on demo data alone, for a public preview
 ```
 
 To use the real backend, copy `.env.example` to `.env.local`, set `VITE_USE_MOCKS=false`, and set `API_PROXY_TARGET` to the backend's address.
+
+### Demo on Vercel
+
+`vercel.json` makes Vercel run `npm run build:demo` (mode `demo`, see `.env.demo`) and send every page address to `index.html`, so links such as `/accounts/reports` open directly. The demo answers every `/api` call in the browser with made-up data: nothing is sent to a server and no real business data is in it. The real ERP stays on-premise (SRS 2.4); build it with `npm run build`.
 
 ### Demo logins
 

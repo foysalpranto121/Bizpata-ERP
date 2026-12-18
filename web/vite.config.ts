@@ -40,6 +40,8 @@ export default defineConfig(({ mode }) => {
       proxy: proxyTarget ? { '/api': proxyTarget, '/health': proxyTarget } : undefined,
     },
     build: {
+      // The demo build carries the whole demo server (about 700 kB, loaded once) in one file; the real build has none.
+      chunkSizeWarningLimit: useMocks ? 800 : 500,
       rolldownOptions: {
         output: {
           // Libraries every screen needs, and the word list, get their own files: they change
