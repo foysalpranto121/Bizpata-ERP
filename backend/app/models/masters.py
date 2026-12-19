@@ -1,7 +1,7 @@
 """Master records the module reads: places, crops, varieties, sticker items, store locations, customers."""
 
 from sqlalchemy import CheckConstraint, ForeignKey, Integer, String
-from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base, TimestampMixin
 
@@ -45,9 +45,6 @@ class Variety(TimestampMixin, Base):
     supplier_code: Mapped[str] = mapped_column(String(40))
     supplier_id: Mapped[str] = mapped_column(ForeignKey("suppliers.id", ondelete="RESTRICT"), index=True)
 
-    crop: Mapped[Crop] = relationship(lazy="joined")
-    supplier: Mapped[Supplier] = relationship(lazy="joined")
-
 
 class SellingName(TimestampMixin, Base):
     __tablename__ = "selling_names"
@@ -73,12 +70,6 @@ class Item(TimestampMixin, Base):
     #: Money is whole poisha (NFR-INT-04).
     mrp_poisha: Mapped[int] = mapped_column(Integer, default=0)
     is_active: Mapped[bool] = mapped_column(default=True)
-
-    selling_name: Mapped[SellingName] = relationship(lazy="joined")
-
-    @property
-    def label(self) -> str:
-        return f"{self.selling_name.name} {self.pack_size_g} g"
 
 
 class WarehouseLocation(TimestampMixin, Base):

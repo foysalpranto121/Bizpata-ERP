@@ -1,8 +1,12 @@
 /**
- * Hybrid demo: modules named in VITE_LIVE_MODULES are answered by the real backend, every other
- * screen keeps the in-browser demo data. Today only the Seed Lots & QC module has a backend
- * (FastAPI, backend/): VITE_LIVE_MODULES=lots-qc.
+ * Where the app's data comes from. With VITE_USE_MOCKS=true the in-browser demo server answers
+ * /api. In the hybrid demo the modules named in VITE_LIVE_MODULES are answered by the real
+ * backend instead and every other screen keeps the demo data. Today only the Seed Lots & QC
+ * module has a backend (FastAPI, backend/): VITE_LIVE_MODULES=lots-qc.
  */
+
+/** True when the in-browser demo server answers /api. (main.tsx reads the variable itself, so builds without it drop the demo code.) */
+export const USING_MOCKS = import.meta.env.VITE_USE_MOCKS === 'true'
 
 export type LiveModule = 'lots-qc'
 
@@ -14,7 +18,8 @@ export function parseLiveModules(value: string | undefined): Set<LiveModule> {
   return new Set(KNOWN.filter((module) => names.includes(module)))
 }
 
-const LIVE = parseLiveModules(import.meta.env.VITE_LIVE_MODULES)
+// Live modules only mean something next to the demo server; without it every call goes to the backend anyway.
+const LIVE = USING_MOCKS ? parseLiveModules(import.meta.env.VITE_LIVE_MODULES) : new Set<LiveModule>()
 
 /** True when this module's calls go to the real backend instead of the demo data. */
 export const isLive = (module: LiveModule) => LIVE.has(module)

@@ -39,6 +39,18 @@ def test_filter_by_lot_and_dates(login):
     assert all(item["testedOn"] >= (TODAY - timedelta(days=30)).isoformat() for item in recent["items"])
 
 
+def test_empty_filters_mean_no_filter(login):
+    """The web app's pickers send ?lotId=&from= while nothing is chosen."""
+    api = login("tariqul")
+    tests = api.get("/api/purchasing/quality-tests", q="", lotId="", latest="", to="", format="", **{"from": ""})
+    assert tests.status_code == 200, tests.text
+    assert tests.json()["total"] == 57
+    lots = api.get("/api/stock/lots", q=" ", cropId="", varietyId="", status="")
+    assert lots.status_code == 200, lots.text
+    assert lots.json()["total"] == 28
+    assert api.get("/api/purchasing/quality-tests", latest="0").json()["total"] == 57
+
+
 def test_bad_date_filter_is_422(login):
     response = login("tariqul").get("/api/purchasing/quality-tests", **{"from": "19-12-2026"})
     assert response.status_code == 422

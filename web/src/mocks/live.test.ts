@@ -11,6 +11,7 @@ import { addDays } from '@/i18n/format'
 import { db, latestTest, TODAY } from './db'
 import { handlers } from './handlers'
 import { applySnapshot, isOfflineAnswer, liveHandlers, type LiveSnapshot } from './live'
+import { PRIORITY } from './routes/qc'
 
 vi.stubGlobal('location', new URL('http://localhost/'))
 const server = setupServer(...handlers)
@@ -62,8 +63,7 @@ describe('the demo’s QC overview', () => {
     expect(body.bulkKg).toMatch(/^\d+\.\d{3}$/)
     expect(body.attention.length).toBeLessThanOrEqual(8)
     // Most urgent first: stopped and recalled lots before any retest.
-    const rank = { recalled: 0, stopped: 1, overdue: 2, low_germination: 3, due_soon: 4, untested: 5 }
-    const ranks = body.attention.map((a) => rank[a.reason])
+    const ranks = body.attention.map((a) => PRIORITY[a.reason])
     expect(ranks).toEqual([...ranks].sort((a, b) => a - b))
     expect(body.recentTests.length).toBeLessThanOrEqual(5)
     const averages = body.byCrop.map((c) => c.averagePct)

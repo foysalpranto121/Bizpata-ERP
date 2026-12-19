@@ -2,7 +2,7 @@
 
 The React web app for Bizpata ERP (SRS section 6.2), for PC and phone browsers. It follows the SRS and the Figma design, which are kept outside this repository (next to it as `../doc/` and `../Figma/` on the development PC).
 
-**Status:** every one of the 52 menu screens is built, in English and Bangla, and the MD has a floating AI agent on every screen (see below). The backend is not connected yet. With mocks on, every `/api` call is answered in the browser by a demo server that checks permissions and validates input like the real one should.
+**Status:** every one of the 52 menu screens is built, in English and Bangla, and the MD has a floating AI agent on every screen (see below). The first backend module, **Seed Lots & QC** (FastAPI, in `../backend`), is connected: run `npm run dev:live` to serve its screens and the dashboard's Part 08 panel from the real database (see [Hybrid demo](#hybrid-demo-with-the-seed-lots--qc-backend)). With mocks on, every other `/api` call is answered in the browser by a demo server that checks permissions and validates input like the real one should.
 
 **Not included:** the Android field app (SRS 6.3). It has been put off for now. This folder holds the web app only.
 
@@ -13,6 +13,7 @@ Needs Node.js 22.
 ```bash
 npm install
 npm run dev        # http://localhost:5173 with demo data
+npm run dev:live   # the same, with Seed Lots & QC on the FastAPI backend (start it first)
 npm run check      # type-check, lint and tests
 npm run build      # production build in dist/ (no demo data, no mock code)
 npm run build:demo # demo build in dist/: runs on demo data alone, for a public preview
@@ -20,13 +21,32 @@ npm run build:demo # demo build in dist/: runs on demo data alone, for a public 
 
 To use the real backend, copy `.env.example` to `.env.local`, set `VITE_USE_MOCKS=false`, and set `API_PROXY_TARGET` to the backend's address.
 
+### Hybrid demo with the Seed Lots & QC backend
+
+`npm run dev:live` runs in mode `live` (`.env.live`): `VITE_LIVE_MODULES=lots-qc` sends the Seed Lots & QC calls (lots, bags, quality tests, recall, `/api/qc/*`) and sign-in through the dev server's proxy to `API_PROXY_TARGET` (`http://127.0.0.1:8100`). Every other screen keeps the in-browser demo data. Start the backend first:
+
+```bash
+cd ../backend && uv run python -m app.cli serve
+```
+
+How it works (`src/mocks/live.ts`):
+
+- The demo server's handlers for the live routes pass the request on to the backend unchanged and return its answer.
+- Sign-in uses the backend's signed token; the demo routes read only the person's ID from it (the same `staff-N` IDs in both).
+- After sign-in and after every change, the bridge copies the backend's lot statuses, tests and lot change log (`GET /api/qc/snapshot`) into the demo records. Screens still on demo data, such as the dashboard alerts, packing and sales, then agree with the database.
+- If the backend is not running, those screens show "The Seed Lots & QC server is not answering" (`503 LIVE_OFFLINE`) instead of stale numbers.
+
+In this mode the top strip says which module is live, the menu marks its screens **Live**, and the dashboard's Part 08 panel shows a **Live** badge. `npm run build:live` and `npm run preview:live` build and serve the same mode. `npm run export:dataset` writes the demo data to `../backend/app/seed/data/demo_dataset.json`, which is what the backend seeds from.
+
 ### Demo on Vercel
 
-`vercel.json` makes Vercel run `npm run build:demo` (mode `demo`, see `.env.demo`) and send every page address to `index.html`, so links such as `/accounts/reports` open directly. The demo answers every `/api` call in the browser with made-up data: nothing is sent to a server and no real business data is in it. The real ERP stays on-premise (SRS 2.4); build it with `npm run build`.
+`vercel.json` makes Vercel build the hybrid demo (`npm run build:live`, mode `live`, see `.env.live`), forward `/api/*` and `/health` to the backend on Vercel (`https://bizpata-erp-api.vercel.app`), and send every other page address to `index.html`, so links such as `/accounts/reports` open directly. Seed Lots & QC and sign-in then run on the real API and database; every other screen answers in the browser with made-up data. If the backend moves, change the two rewrite destinations.
+
+For the browser-only demo with no backend at all, set `"buildCommand": "npm run build:demo"` and drop the two API rewrites. The real ERP stays on-premise (SRS 2.4); build it with `npm run build`.
 
 ### Demo logins
 
-Any password works. The login decides whose view you see; the login page has a button for each of these.
+Any password works in the pure demo; in the hybrid demo (`npm run dev:live`) every demo login uses the password `demo`. The login decides whose view you see; the login page has a button for each of these.
 
 | Login | Person | What the view shows |
 | --- | --- | --- |
@@ -35,8 +55,10 @@ Any password works. The login decides whose view you see; the login page has a b
 | `nasrin` | Call centre head | Call centre, CRM reports, message templates |
 | `mahmuda` | Accounts officer | Accounts, COD settlement, bank reconciliation |
 | `selina` | HR & admin officer | Attendance, payroll, claims, assets |
+| `rubina` | QC officer | Lots, quality tests, recall; can stop, recall or reopen a lot and record tests |
+| `karim` | Store keeper | Lots and bags, read only |
 
-Other demo staff (`kamrul` dispatch, `karim` packing, `rubina` QC, `anwar` purchase, …) work too. An unknown login opens as the MD. The demo data lives in browser memory and starts fresh on every page reload.
+Other demo staff (`kamrul` dispatch, `anwar` purchase, …) work too. An unknown login opens as the MD. The demo data lives in browser memory and starts fresh on every page reload.
 
 ## Screens
 

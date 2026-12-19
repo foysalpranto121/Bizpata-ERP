@@ -29,9 +29,5 @@ class Actor:
         return self.can("purchasing.view_suppliers")
 
     @property
-    def sees_costs(self) -> bool:
-        return self.can("purchasing.view_costs")
-
-    @property
     def sees_full_numbers(self) -> bool:
         return self.can("masters.full_numbers")

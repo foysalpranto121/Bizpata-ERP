@@ -15,6 +15,7 @@ dependencies = [
     "pwdlib[argon2]>=0.2",
     "tzdata>=2024.1",
     "python-multipart>=0.0.9",
+    "psycopg[binary]>=3.2",
 ]
 
 [dependency-groups]
@@ -26,6 +27,10 @@ dev = [
 
 [tool.uv]
 package = false
+
+# Vercel serves the API as one Python function (see README, "Deploying to Vercel").
+[tool.vercel]
+entrypoint = "app.main:app"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useMemo, useState, type ReactNode } from 'react'
 import { I18nContext, type I18n, type MessageVars } from './context'
 import {
@@ -39,11 +40,18 @@ function readSavedLang(): Lang {
 export function I18nProvider({ children }: { children: ReactNode }) {
   const [lang, setLangState] = useState<Lang>(readSavedLang)
 
-  const setLang = useCallback((next: Lang) => {
-    localStorage.setItem(STORAGE_KEY, next)
-    applyLang(next)
-    setLangState(next)
-  }, [])
+  const queryClient = useQueryClient()
+  const setLang = useCallback(
+    (next: Lang) => {
+      localStorage.setItem(STORAGE_KEY, next)
+      applyLang(next)
+      setLangState(next)
+      // Crop, district and other names come from the server in the officer's language
+      // (Accept-Language), so answers already on screen are fetched again.
+      void queryClient.invalidateQueries()
+    },
+    [queryClient],
+  )
 
   const value = useMemo<I18n>(() => {
     const plural = new Intl.PluralRules(lang === 'bn' ? 'bn-BD' : 'en')

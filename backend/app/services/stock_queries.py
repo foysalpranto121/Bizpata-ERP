@@ -9,8 +9,8 @@ test, picked with a ROW_NUMBER() window, so every list, filter and count agrees 
 from dataclasses import dataclass
 from datetime import date
 
-from sqlalchemy import Row, Select, Subquery, and_, case, func, select
-from sqlalchemy.orm import lazyload
+from sqlalchemy import ColumnElement, Row, Select, Subquery, case, func, or_, select
+from sqlalchemy.orm import InstrumentedAttribute
 
 from app.core.clock import today
 from app.core.units import bp_to_pct, mg_to_kg
@@ -20,9 +20,18 @@ from app.schemas.lots import LotOut, VarietyOut
 from app.schemas.refs import LotRef
 from app.services.actor import Actor, Lang
 
+#: A lot's tests, newest first: latest test day, then the one recorded last. The first is the current result (FR-PUR-06).
+NEWEST_TEST_FIRST = (QualityTest.tested_on.desc(), QualityTest.created_at.desc(), QualityTest.id.desc())
+
 
 def crop_name(crop: Crop, lang: Lang) -> str:
     return crop.name_bn if lang == "bn" else crop.name
+
+
+def text_search(text: str, *columns: InstrumentedAttribute[str]) -> ColumnElement[bool]:
+    """Rows where any of the columns contains the text, ignoring case; %, _ and \\ match literally."""
+    escaped = text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    return or_(*(column.ilike(f"%{escaped}%", escape="\\") for column in columns))
 
 
 def bag_balances() -> Subquery:
@@ -40,17 +49,13 @@ def batch_balances() -> Subquery:
 
 
 def test_rank():
-    """1 for each lot's newest test: latest test day first, then the one recorded last."""
-    return func.row_number().over(
-        partition_by=QualityTest.lot_id,
-        order_by=(QualityTest.tested_on.desc(), QualityTest.created_at.desc(), QualityTest.id.desc()),
-    )
+    """1 for each lot's newest test."""
+    return func.row_number().over(partition_by=QualityTest.lot_id, order_by=NEWEST_TEST_FIRST)
 
 
 def latest_tests(as_of: date | None = None) -> Subquery:
     """Each lot's newest test (optionally as it stood on a past day)."""
     ranked = select(
-        QualityTest.id.label("test_id"),
         QualityTest.lot_id.label("lot_id"),
         QualityTest.germination_bp.label("germination_bp"),
         QualityTest.tested_on.label("tested_on"),
@@ -60,7 +65,7 @@ def latest_tests(as_of: date | None = None) -> Subquery:
     if as_of is not None:
         ranked = ranked.where(QualityTest.tested_on <= as_of)
     sub = ranked.subquery("ranked_tests")
-    return select(sub.c.test_id, sub.c.lot_id, sub.c.germination_bp, sub.c.tested_on, sub.c.retest_on).where(sub.c.rn == 1).subquery("latest_test")
+    return select(sub.c.lot_id, sub.c.germination_bp, sub.c.tested_on, sub.c.retest_on).where(sub.c.rn == 1).subquery("latest_test")
 
 
 @dataclass(frozen=True)
@@ -124,14 +129,8 @@ def lot_query(as_of: date | None = None) -> LotQuery:
         .outerjoin(lot_packets, lot_packets.c.lot_id == Lot.id)
         .outerjoin(lot_arrivals, lot_arrivals.c.lot_id == Lot.id)
         .outerjoin(latest, latest.c.lot_id == Lot.id)
-        # The figures come from the joins above; skip the models' own eager loads.
-        .options(lazyload("*"))
     )
     return LotQuery(stmt=stmt, latest=latest)
-
-
-def retest_due_clause(latest: Subquery, horizon: date):
-    return and_(latest.c.retest_on.is_not(None), latest.c.retest_on <= horizon)
 
 
 def lot_ref(lot: Lot, variety: Variety, crop: Crop, lang: Lang) -> LotRef:
@@ -139,6 +138,7 @@ def lot_ref(lot: Lot, variety: Variety, crop: Crop, lang: Lang) -> LotRef:
 
 
 def lot_out(row: Row, actor: Actor, horizon: date) -> LotOut:
+    """One row of lot_query() as the API shows it; supplier details only for those who may see them."""
     lot: Lot = row.Lot
     variety: Variety = row.Variety
     crop: Crop = row.Crop
@@ -151,7 +151,7 @@ def lot_out(row: Row, actor: Actor, horizon: date) -> LotOut:
         supplier=Named(id=supplier.id, name=supplier.name) if actor.sees_suppliers else None,
         status=lot.status,
         status_note=lot.status_note,
-        germination_pct=bp_to_pct(row.germination_bp),
+        germination_pct=None if row.germination_bp is None else bp_to_pct(row.germination_bp),
         tested_on=row.tested_on,
         retest_on=row.retest_on,
         retest_due=row.retest_on is not None and row.retest_on <= horizon,
@@ -161,9 +161,3 @@ def lot_out(row: Row, actor: Actor, horizon: date) -> LotOut:
         bags=int(row.bags_with_stock),
         first_arrival=row.first_arrival or today(),
     )
-
-
-def like_pattern(text: str) -> str:
-    """A LIKE pattern that matches the text literally anywhere (%, _ and \\ escaped)."""
-    escaped = text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-    return f"%{escaped}%"

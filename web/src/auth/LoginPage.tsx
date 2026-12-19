@@ -3,14 +3,13 @@ import { useState, type FormEvent } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router'
 import { ApiError } from '@/api/client'
 import { errorMessage } from '@/api/errorMessage'
-import { anyLive } from '@/api/live'
+import { anyLive, USING_MOCKS } from '@/api/live'
 import logo from '@/assets/bizpata-logo.png'
 import { Button } from '@/components/Button'
 import { LanguageSwitch } from '@/components/LanguageSwitch'
 import { useI18n } from '@/i18n/context'
 import { useAuth } from './context'
 
-const USING_MOCKS = import.meta.env.VITE_USE_MOCKS === 'true'
 
 /** Demo people, one per kind of view; the demo server knows them by login. */
 const DEMO_PEOPLE = [

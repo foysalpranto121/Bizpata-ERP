@@ -4,7 +4,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query
 
-from app.api.deps import CurrentActor, DbSession, optional_day, require
+from app.api.deps import CurrentActor, DbSession, OptionalDay, require
 from app.schemas.common import ERROR_RESPONSES
 from app.schemas.qc import QcOverview, QcSnapshot
 from app.services import qc as qc_service
@@ -17,10 +17,10 @@ router = APIRouter(prefix="/api/qc", tags=["QC dashboard"], responses=ERROR_RESP
 def overview(
     actor: Annotated[Actor, Depends(require("stock.view", "purchasing.view"))],
     db: DbSession,
-    date: Annotated[str | None, Query(description="The dashboard day (YYYY-MM-DD); defaults to today, never later.")] = None,
+    day: Annotated[OptionalDay, Query(alias="date", description="The dashboard day; defaults to today, never later.")] = None,
 ) -> QcOverview:
     """Lot counts by status, retests overdue and due soon, germination by crop, lots that need someone, and the newest tests."""
-    return qc_service.overview(db, actor, optional_day(date, "date"))
+    return qc_service.overview(db, actor, day)
 
 
 @router.get("/snapshot", response_model=QcSnapshot, summary="Lot statuses, tests and lot changes, for syncing")

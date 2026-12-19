@@ -5,21 +5,42 @@ from dataclasses import dataclass
 from datetime import date
 
 from fastapi.responses import Response
-from sqlalchemy import Select, or_, select
-from sqlalchemy.orm import Session, lazyload
+from sqlalchemy import Select, select
+from sqlalchemy.orm import Session
 
 from app.core.clock import today
 from app.core.config import get_settings
-from app.core.errors import check, forbidden
-from app.core.units import bp_to_pct, pct_to_bp
+from app.core.errors import check
+from app.core.units import BP_PER_PCT, bp_to_pct, pct_to_bp
 from app.models import Crop, Lot, QualityTest, Variety
 from app.schemas.common import Page
 from app.schemas.quality import QualityTestCreate, QualityTestOut
+from app.schemas.refs import LotRef
 from app.services import audit
 from app.services.actor import Actor
 from app.services.exports import csv_response
 from app.services.paging import PageRequest, count_rows, page_of
-from app.services.stock_queries import like_pattern, lot_ref, test_rank
+from app.services.stock_queries import NEWEST_TEST_FIRST, lot_ref, test_rank, text_search
+
+
+def is_low_germination(bp: int) -> bool:
+    """Below LOW_GERMINATION_PCT: shown in red and counted as a QC alert."""
+    return bp < round(get_settings().low_germination_pct * BP_PER_PCT)
+
+
+def test_out(test: QualityTest, lot: LotRef, latest: bool) -> QualityTestOut:
+    return QualityTestOut(
+        id=test.id,
+        lot=lot,
+        germination_pct=bp_to_pct(test.germination_bp),
+        purity_pct=bp_to_pct(test.purity_bp),
+        moisture_pct=bp_to_pct(test.moisture_bp),
+        tested_on=test.tested_on,
+        tester=test.tester,
+        retest_on=test.retest_on,
+        note=test.note,
+        latest=latest,
+    )
 
 
 @dataclass(frozen=True)
@@ -39,13 +60,9 @@ def _filtered_tests(filters: TestFilters) -> Select:
         .join(Lot, Lot.id == QualityTest.lot_id)
         .join(Variety, Variety.id == Lot.variety_id)
         .join(Crop, Crop.id == Variety.crop_id)
-        .options(lazyload("*"))
     )
-    if text := filters.q.strip():
-        pattern = like_pattern(text)
-        stmt = stmt.where(
-            or_(Lot.lot_no.ilike(pattern, escape="\\"), Variety.name.ilike(pattern, escape="\\"), QualityTest.tester.ilike(pattern, escape="\\"))
-        )
+    if filters.q:
+        stmt = stmt.where(text_search(filters.q, Lot.lot_no, Variety.name, QualityTest.tester))
     if filters.lot_id:
         stmt = stmt.where(QualityTest.lot_id == filters.lot_id)
     if filters.latest_only:
@@ -54,36 +71,24 @@ def _filtered_tests(filters: TestFilters) -> Select:
         stmt = stmt.where(QualityTest.tested_on >= filters.date_from)
     if filters.date_to:
         stmt = stmt.where(QualityTest.tested_on <= filters.date_to)
-    return stmt.order_by(QualityTest.tested_on.desc(), QualityTest.created_at.desc(), QualityTest.id.desc())
+    return stmt.order_by(*NEWEST_TEST_FIRST)
 
 
-def _test_out(row, actor: Actor) -> QualityTestOut:
-    t: QualityTest = row.QualityTest
-    return QualityTestOut(
-        id=t.id,
-        lot=lot_ref(row.Lot, row.Variety, row.Crop, actor.lang),
-        germination_pct=bp_to_pct(t.germination_bp) or 0.0,
-        purity_pct=bp_to_pct(t.purity_bp) or 0.0,
-        moisture_pct=bp_to_pct(t.moisture_bp) or 0.0,
-        tested_on=t.tested_on,
-        tester=t.tester,
-        retest_on=t.retest_on,
-        note=t.note,
-        latest=bool(row.latest),
-    )
+def _row_out(row, actor: Actor) -> QualityTestOut:
+    return test_out(row.QualityTest, lot_ref(row.Lot, row.Variety, row.Crop, actor.lang), latest=bool(row.latest))
 
 
 def list_tests(db: Session, actor: Actor, filters: TestFilters, page: PageRequest) -> Page[QualityTestOut]:
     stmt = _filtered_tests(filters)
     rows = db.execute(page_of(stmt, page)).all()
-    if filters.q.strip():
-        audit.log_activity(db, actor, "search", f"Quality tests “{filters.q.strip()}”")
+    if filters.q:
+        audit.log_activity(db, actor, "search", f"Quality tests “{filters.q}”")
         db.commit()
-    return Page[QualityTestOut](items=[_test_out(row, actor) for row in rows], total=count_rows(db, stmt))
+    return Page[QualityTestOut](items=[_row_out(row, actor) for row in rows], total=count_rows(db, stmt))
 
 
 def export_tests(db: Session, actor: Actor, filters: TestFilters) -> Response:
-    tests = [_test_out(row, actor) for row in db.execute(_filtered_tests(filters)).all()]
+    tests = [_row_out(row, actor) for row in db.execute(_filtered_tests(filters)).all()]
     columns = [
         ("Lot", lambda t: t.lot.lot_no),
         ("Crop", lambda t: t.lot.crop),
@@ -101,6 +106,7 @@ def export_tests(db: Session, actor: Actor, filters: TestFilters) -> Response:
 
 
 def _pct_problem(value: float) -> tuple[int | None, str | None]:
+    """The value in basis points, or what is wrong with it in the words the web form shows."""
     try:
         bp = pct_to_bp(value)
     except ValueError:
@@ -111,19 +117,21 @@ def _pct_problem(value: float) -> tuple[int | None, str | None]:
 
 
 def record_test(db: Session, actor: Actor, data: QualityTestCreate) -> QualityTestOut:
-    if not actor.can("purchasing.edit"):
-        audit.log_activity(db, actor, "edit", "Refused: quality test needs purchasing.edit", refused=True)
-        db.commit()
-        raise forbidden("purchasing.edit")
-
-    lot = db.get(Lot, data.lot_id, options=[lazyload("*")]) if data.lot_id else None
+    """Saves a test with its change-log line. Every wrong field is named at once (details.fields)."""
+    found = (
+        db.execute(
+            select(Lot, Variety, Crop).join(Variety, Variety.id == Lot.variety_id).join(Crop, Crop.id == Variety.crop_id).where(Lot.id == data.lot_id)
+        ).first()
+        if data.lot_id
+        else None
+    )
     germination, germination_problem = _pct_problem(data.germination_pct)
     purity, purity_problem = _pct_problem(data.purity_pct)
     moisture, moisture_problem = _pct_problem(data.moisture_pct)
     tester = data.tester.strip()
     check(
         {
-            "lotId": lot is None and "Choose the lot.",
+            "lotId": found is None and "Choose the lot.",
             "germinationPct": germination_problem,
             "purityPct": purity_problem,
             "moisturePct": moisture_problem,
@@ -133,14 +141,12 @@ def record_test(db: Session, actor: Actor, data: QualityTestCreate) -> QualityTe
             "tester": len(tester) < 2 and "Who tested?",
         }
     )
-    assert lot is not None and data.tested_on and data.retest_on
+    assert found is not None and data.tested_on and data.retest_on
     assert germination is not None and purity is not None and moisture is not None
+    lot: Lot = found.Lot
 
     previous = db.execute(
-        select(QualityTest.germination_bp, QualityTest.tested_on)
-        .where(QualityTest.lot_id == lot.id)
-        .order_by(QualityTest.tested_on.desc(), QualityTest.created_at.desc())
-        .limit(1)
+        select(QualityTest.germination_bp, QualityTest.tested_on).where(QualityTest.lot_id == lot.id).order_by(*NEWEST_TEST_FIRST).limit(1)
     ).first()
 
     test = QualityTest(
@@ -158,8 +164,6 @@ def record_test(db: Session, actor: Actor, data: QualityTestCreate) -> QualityTe
     db.add(test)
     label = f"Lot {lot.lot_no}"
     becomes_latest = previous is None or data.tested_on >= previous.tested_on
-    before = f"{bp_to_pct(previous.germination_bp)}%" if previous else None
-    reason = "New quality test" if becomes_latest else f"Older test recorded ({data.tested_on.isoformat()})"
     audit.log_change(
         db,
         actor,
@@ -167,25 +171,11 @@ def record_test(db: Session, actor: Actor, data: QualityTestCreate) -> QualityTe
         entity_id=lot.id,
         label=label,
         field="germination",
-        before=before,
+        before=f"{bp_to_pct(previous.germination_bp)}%" if previous else None,
         after=f"{bp_to_pct(germination)}%",
-        reason=reason,
+        reason="New quality test" if becomes_latest else f"Older test recorded ({data.tested_on.isoformat()})",
     )
-    low = bp_to_pct(germination) is not None and (bp_to_pct(germination) or 0) < get_settings().low_germination_pct
-    audit.log_activity(db, actor, "edit", f"Quality test for {label}: germination {bp_to_pct(germination)}%{' (low)' if low else ''}")
+    flag = " (low)" if is_low_germination(germination) else ""
+    audit.log_activity(db, actor, "edit", f"Quality test for {label}: germination {bp_to_pct(germination)}%{flag}")
     db.commit()
-
-    variety = db.get(Variety, lot.variety_id)
-    assert variety is not None
-    return QualityTestOut(
-        id=test.id,
-        lot=lot_ref(lot, variety, variety.crop, actor.lang),
-        germination_pct=bp_to_pct(test.germination_bp) or 0.0,
-        purity_pct=bp_to_pct(test.purity_bp) or 0.0,
-        moisture_pct=bp_to_pct(test.moisture_bp) or 0.0,
-        tested_on=test.tested_on,
-        tester=test.tester,
-        retest_on=test.retest_on,
-        note=test.note,
-        latest=becomes_latest,
-    )
+    return test_out(test, lot_ref(lot, found.Variety, found.Crop, actor.lang), latest=becomes_latest)

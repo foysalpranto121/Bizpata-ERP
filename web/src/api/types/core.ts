@@ -104,7 +104,8 @@ export interface TopVariety {
   crop: string
   kgSold: string
   lotStatus: LotStatus
-  germinationPct: number
+  /** The selling lot's newest test; null when that lot has not been tested. */
+  germinationPct: number | null
   /** Pack batch / product code shown in the chip, e.g. "BP-C14". */
   code: string
 }

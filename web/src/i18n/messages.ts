@@ -153,6 +153,7 @@ export const messages = {
   // Dashboard: Part 06
   'dash.topVarieties': { en: 'Top Varieties (kg)', bn: 'শীর্ষ জাত (কেজি)' },
   'dash.varietyLine': { en: '{kg} sold · {status} · {germ} germ', bn: '{kg} বিক্রি · {status} · অঙ্কুরোদগম {germ}' },
+  'dash.varietyLineUntested': { en: '{kg} sold · {status} · not tested', bn: '{kg} বিক্রি · {status} · পরীক্ষা হয়নি' },
   'lot.open': { en: 'Open', bn: 'চালু' },
   'lot.retestDue': { en: 'Retest Due', bn: 'পুনঃপরীক্ষা বাকি' },
   'lot.stopped': { en: 'Stopped', bn: 'বন্ধ' },
@@ -206,7 +207,6 @@ export const messages = {
   'dash.qcLow': { en: 'Low', bn: 'কম' },
   'dash.qcRecent': { en: 'Latest tests', bn: 'সর্বশেষ পরীক্ষা' },
   'dash.qcRecall': { en: 'Trace buyers', bn: 'ক্রেতা খুঁজুন' },
-  'dash.qcLiveHint': { en: 'Live: answered by the Seed Lots & QC server', bn: 'লাইভ: বীজ লট ও মান নিয়ন্ত্রণ সার্ভার থেকে' },
 
   // Navigation: sections (sidebar order follows the Figma design)
   'nav.dashboard': { en: 'Dashboard', bn: 'ড্যাশবোর্ড' },

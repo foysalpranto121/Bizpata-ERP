@@ -38,7 +38,7 @@ from fastapi.testclient import TestClient
 from app.core import clock
 from app.core.config import get_settings
 from app.db.migrations import upgrade_to_head
-from app.db.session import build_engine, database
+from app.db.session import build_engine, database, remove_sqlite_file
 from app.main import create_app
 from app.seed.loader import load_dataset, seed_database
 from app.services.auth import throttle
@@ -64,10 +64,8 @@ def _build_template() -> None:
 
 
 def _fresh_copy() -> None:
-    database.configure()  # drops connections to the previous copy
-    database.engine.dispose()
-    for suffix in ("", "-wal", "-shm"):
-        Path(f"{_LIVE_DB}{suffix}").unlink(missing_ok=True)
+    database.engine.dispose()  # drops connections to the previous copy
+    remove_sqlite_file(_LIVE_DB)
     shutil.copyfile(_TEMPLATE_DB, _LIVE_DB)
 
 
@@ -84,7 +82,7 @@ def _session_setup() -> Iterator[None]:
 @pytest.fixture
 def client() -> Iterator[TestClient]:
     _fresh_copy()
-    throttle._failures.clear()
+    throttle.reset()
     with TestClient(create_app()) as test_client:
         yield test_client
 

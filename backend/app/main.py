@@ -11,15 +11,13 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
-from starlette.requests import Request
-from starlette.responses import Response
 
 from app import __version__
 from app.api.router import api_router
 from app.core.config import get_settings
 from app.core.errors import install_error_handlers
-from app.core.logging import RequestContextMiddleware, configure_logging
+from app.core.logging import configure_logging
+from app.core.middleware import RequestContextMiddleware
 from app.db.migrations import upgrade_to_head
 from app.db.session import database
 from app.seed.loader import seed_if_empty
@@ -50,18 +48,6 @@ TAGS = [
     {"name": "QC dashboard", "description": "Figures for the ERP dashboard and the sync snapshot."},
     {"name": "System", "description": "Health checks."},
 ]
-
-
-class SecurityHeadersMiddleware(BaseHTTPMiddleware):
-    async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
-        response = await call_next(request)
-        response.headers.setdefault("X-Content-Type-Options", "nosniff")
-        response.headers.setdefault("Referrer-Policy", "no-referrer")
-        if not request.url.path.startswith(("/docs", "/redoc")):
-            response.headers.setdefault("X-Frame-Options", "DENY")
-        if request.url.path.startswith("/api/"):
-            response.headers.setdefault("Cache-Control", "no-store")
-        return response
 
 
 @asynccontextmanager
@@ -103,7 +89,6 @@ def create_app() -> FastAPI:
         openapi_url="/openapi.json" if settings.docs_enabled else None,
         swagger_ui_parameters={"persistAuthorization": True, "displayRequestDuration": True},
     )
-    app.add_middleware(SecurityHeadersMiddleware)
     app.add_middleware(RequestContextMiddleware)
     app.add_middleware(
         CORSMiddleware,

@@ -4,11 +4,12 @@ import threading
 import time
 from collections import deque
 from datetime import date
+from functools import cache
 
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
-from app.core.clock import today, utcnow
+from app.core.clock import today
 from app.core.config import get_settings
 from app.core.errors import AppError
 from app.core.security import create_access_token, hash_password, verify_password
@@ -17,8 +18,11 @@ from app.schemas.auth import LoginResponse, SessionOut, StaffOut
 from app.services.actor import Actor, Lang
 from app.services.audit import log_activity
 
-# Checked against when the login does not exist, so a wrong login takes as long as a wrong password.
-_DUMMY_HASH = hash_password("not-a-real-password")
+
+@cache
+def _dummy_hash() -> str:
+    """Checked against when the login does not exist, so a wrong login takes as long as a wrong password."""
+    return hash_password("not-a-real-password")
 
 
 def permissions_of(db: Session, staff_id: str, on: date | None = None) -> frozenset[str]:
@@ -89,6 +93,10 @@ class LoginThrottle:
         with self._lock:
             self._failures.pop(key, None)
 
+    def reset(self) -> None:
+        with self._lock:
+            self._failures.clear()
+
 
 throttle = LoginThrottle()
 
@@ -97,7 +105,7 @@ def authenticate(db: Session, login: str, password: str, *, lang: Lang = "en", i
     key = login.strip().lower()
     throttle.check(key)
     staff = db.scalar(select(Staff).where(func.lower(Staff.login) == key))
-    valid = verify_password(password, staff.password_hash if staff else _DUMMY_HASH)
+    valid = verify_password(password, staff.password_hash if staff else _dummy_hash())
     if not staff or not staff.is_active or not valid:
         throttle.fail(key)
         log_activity(db, None, "login", f"Refused sign-in for “{key}”", refused=True, actor_name=key or "unknown", ip=ip)
@@ -105,9 +113,7 @@ def authenticate(db: Session, login: str, password: str, *, lang: Lang = "en", i
         raise AppError(401, "UNAUTHORIZED", "Login or password is wrong.")
 
     throttle.clear(key)
-    staff.last_login_at = utcnow()
     actor = actor_for(db, staff, lang, ip)
     log_activity(db, actor, "login", "Signed in")
     db.commit()
-    token = create_access_token(staff.id, staff.full_name)
-    return LoginResponse(token=token, **session_out(actor).model_dump())
+    return LoginResponse(token=create_access_token(staff.id), **session_out(actor).model_dump())

@@ -12,9 +12,8 @@ from typing import Any, TypeVar
 from fastapi.responses import Response
 from sqlalchemy.orm import Session
 
-from app.core.errors import AppError
 from app.services.actor import Actor
-from app.services.audit import log_activity
+from app.services.audit import ensure_permission, log_activity
 
 R = TypeVar("R")
 Column = tuple[str, Callable[[R], Any]]
@@ -22,7 +21,7 @@ Column = tuple[str, Callable[[R], Any]]
 _NUMBER = re.compile(r"^-?\d+(\.\d+)?$")
 
 
-def _safe_cell(value: Any) -> str:
+def safe_cell(value: Any) -> str:
     """Neutralises spreadsheet formulas (CSV injection) without touching plain negative numbers."""
     if value is None:
         return ""
@@ -32,21 +31,14 @@ def _safe_cell(value: Any) -> str:
     return text
 
 
-def ensure_can_export(db: Session, actor: Actor, name: str) -> None:
-    if not actor.can("reports.export"):
-        log_activity(db, actor, "export", f"{name} CSV", refused=True)
-        db.commit()
-        raise AppError(403, "FORBIDDEN", "Exports need the permission reports.export.")
-
-
 def csv_response(db: Session, actor: Actor, name: str, columns: Sequence[Column[R]], rows: Iterable[R], file_name: str) -> Response:
-    ensure_can_export(db, actor, name)
+    ensure_permission(db, actor, "reports.export", action="export", target=f"{name} CSV")
     buffer = io.StringIO()
     writer = csv.writer(buffer, lineterminator="\r\n")
     writer.writerow([header for header, _ in columns])
     count = 0
     for row in rows:
-        writer.writerow([_safe_cell(get(row)) for _, get in columns])
+        writer.writerow([safe_cell(get(row)) for _, get in columns])
         count += 1
     log_activity(db, actor, "export", f"{name} CSV ({count} rows)")
     db.commit()

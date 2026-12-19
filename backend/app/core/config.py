@@ -14,7 +14,6 @@ from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 BACKEND_DIR = Path(__file__).resolve().parents[2]
 DEFAULT_SQLITE = f"sqlite:///{(BACKEND_DIR / 'data' / 'bizpata.db').as_posix()}"
-WEAK_SECRETS = {"", "change-me", "changeme", "secret", "dev-secret-change-me"}
 
 
 class Settings(BaseSettings):
@@ -36,6 +35,8 @@ class Settings(BaseSettings):
     # ---------------------------------------------------------------- database
     database_url: str = DEFAULT_SQLITE
     database_echo: bool = False
+    #: Open a fresh connection per request instead of pooling (serverless hosts, behind a pooler such as Neon's).
+    database_null_pool: bool = False
     #: Run `alembic upgrade head` when the API starts (development and demo).
     auto_migrate: bool = True
 
@@ -70,13 +71,19 @@ class Settings(BaseSettings):
 
     @field_validator("database_url")
     @classmethod
-    def _anchor_sqlite_path(cls, value: str) -> str:
-        """sqlite:///./data/x.db means backend/data/x.db, whatever folder the command runs in."""
-        prefix = "sqlite:///"
-        if value.startswith(prefix) and not value.endswith(":memory:"):
-            path = Path(value[len(prefix) :])
+    def _normalise_database_url(cls, value: str) -> str:
+        """
+        sqlite:///./data/x.db means backend/data/x.db, whatever folder the command runs in; and the
+        postgres:// URLs hosting providers hand out use the psycopg 3 driver.
+        """
+        sqlite = "sqlite:///"
+        if value.startswith(sqlite) and not value.endswith(":memory:"):
+            path = Path(value[len(sqlite) :])
             if not path.is_absolute():
-                return f"{prefix}{(BACKEND_DIR / path).resolve().as_posix()}"
+                return f"{sqlite}{(BACKEND_DIR / path).resolve().as_posix()}"
+        for scheme in ("postgres://", "postgresql://"):
+            if value.startswith(scheme):
+                return "postgresql+psycopg://" + value[len(scheme) :]
         return value
 
     @field_validator("cors_origins", mode="before")
@@ -89,15 +96,11 @@ class Settings(BaseSettings):
     @model_validator(mode="after")
     def _production_guards(self) -> "Settings":
         if self.app_env == "production":
-            if self.jwt_secret in WEAK_SECRETS or len(self.jwt_secret) < 32:
+            if len(self.jwt_secret) < 32:
                 raise ValueError("JWT_SECRET must be a random string of at least 32 characters in production.")
             if self.seed_on_startup or self.demo_rolling_dates:
                 raise ValueError("SEED_ON_STARTUP and DEMO_ROLLING_DATES must be false in production.")
         return self
-
-    @property
-    def is_sqlite(self) -> bool:
-        return self.database_url.startswith("sqlite")
 
 
 @lru_cache

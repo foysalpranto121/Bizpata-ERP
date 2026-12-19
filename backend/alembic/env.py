@@ -8,6 +8,7 @@ from sqlalchemy import create_engine, pool
 import app.models  # noqa: F401  (registers every table on Base.metadata)
 from app.core.config import get_settings
 from app.db.base import Base
+from app.db.session import is_sqlite
 
 config = context.config
 if config.config_file_name and config.attributes.get("configure_logger", True):
@@ -15,7 +16,7 @@ if config.config_file_name and config.attributes.get("configure_logger", True):
 
 target_metadata = Base.metadata
 URL = config.get_main_option("sqlalchemy.url") or get_settings().database_url
-IS_SQLITE = URL.startswith("sqlite")
+IS_SQLITE = is_sqlite(URL)
 
 
 def run_migrations_offline() -> None:

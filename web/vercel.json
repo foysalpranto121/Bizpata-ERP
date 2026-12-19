@@ -1,7 +1,11 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "vite",
-  "buildCommand": "npm run build:demo",
+  "buildCommand": "npm run build:live",
   "outputDirectory": "dist",
-  "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }]
+  "rewrites": [
+    { "source": "/api/:path*", "destination": "https://bizpata-erp-api.vercel.app/api/:path*" },
+    { "source": "/health", "destination": "https://bizpata-erp-api.vercel.app/health" },
+    { "source": "/(.*)", "destination": "/index.html" }
+  ]
 }

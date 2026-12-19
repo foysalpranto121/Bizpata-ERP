@@ -64,14 +64,12 @@ def _reset(args: argparse.Namespace) -> None:
     from alembic import command
 
     from app.db.migrations import alembic_config
-    from app.db.session import database, sqlite_file
+    from app.db.session import database, remove_sqlite_file, sqlite_file
 
-    settings = get_settings()
-    path = sqlite_file(settings.database_url)
+    path = sqlite_file(get_settings().database_url)
     if path is not None:
         database.engine.dispose()
-        for suffix in ("", "-wal", "-shm"):
-            Path(f"{path}{suffix}").unlink(missing_ok=True)
+        remove_sqlite_file(path)
         print(f"Deleted {path}.")
     else:
         command.downgrade(alembic_config(), "base")
@@ -93,11 +91,11 @@ def _status(_: argparse.Namespace) -> None:
     from app.db.migrations import current_revision
     from app.db.session import database
 
-    settings = get_settings()
-    print(f"Environment   {settings.app_env}")
+    revision = current_revision(database.engine)
+    print(f"Environment   {get_settings().app_env}")
     print(f"Database      {database.engine.url.render_as_string(hide_password=True)}")
-    print(f"Schema        {current_revision(database.engine) or 'not migrated'}")
-    if not current_revision(database.engine):
+    print(f"Schema        {revision or 'not migrated'}")
+    if not revision:
         return
     with database.session() as db:
         for name in ("Staff", "Lot", "Bag", "PackBatch", "QualityTest", "Invoice", "ChangeLog", "ActivityLog"):

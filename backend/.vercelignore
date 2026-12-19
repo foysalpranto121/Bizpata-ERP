@@ -1,0 +1,10 @@
+# Not part of the deployed API: local settings and data, tests, caches.
+.venv
+.env
+data
+tests
+.pytest_cache
+.ruff_cache
+**/__pycache__
+openapi.json
+.env.local

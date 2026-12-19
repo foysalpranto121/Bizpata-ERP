@@ -1,19 +1,20 @@
-"""Request dependencies: the logged-in actor, permission checks, paging and the caller's language."""
+"""Request dependencies: the logged-in actor, permission checks, paging, the caller's language and query types."""
 
 from collections.abc import Callable
 from datetime import date
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import Depends, Header, Query, Request
 from fastapi.security import OAuth2PasswordBearer
+from pydantic import AfterValidator, BeforeValidator
 from sqlalchemy.orm import Session
 
-from app.core.errors import forbidden, unauthorized, validation
+from app.core.errors import unauthorized
 from app.core.security import decode_access_token
 from app.db.session import get_db
 from app.models import Staff
 from app.services.actor import Actor, Lang
-from app.services.audit import log_activity
+from app.services.audit import ensure_permission
 from app.services.auth import actor_for
 from app.services.paging import MAX_PAGE_SIZE, PageRequest
 
@@ -44,15 +45,13 @@ def get_actor(
     """The logged-in person. Permissions are read again on every request (FR-PLT-02)."""
     if not token:
         raise unauthorized()
-    claims = decode_access_token(token)
-    if claims is None:
+    staff_id = decode_access_token(token)
+    if staff_id is None:
         raise unauthorized("Your session has ended. Please log in again.")
-    staff = db.get(Staff, claims.subject)
+    staff = db.get(Staff, staff_id)
     if staff is None or not staff.is_active:
         raise unauthorized("This login is no longer active.")
-    actor = actor_for(db, staff, lang, client_ip(request))
-    request.state.actor = actor
-    return actor
+    return actor_for(db, staff, lang, client_ip(request))
 
 
 CurrentActor = Annotated[Actor, Depends(get_actor)]
@@ -62,15 +61,13 @@ def require(*permissions: str) -> Callable[..., Actor]:
     """A dependency that lets the request through when the actor holds any of the permissions."""
 
     def checker(request: Request, actor: CurrentActor, db: DbSession) -> Actor:
-        if not actor.can_any(*permissions):
-            needed = " or ".join(permissions)
-            log_activity(db, actor, "open", f"Refused: {request.url.path} needs {needed}", refused=True)
-            db.commit()
-            raise forbidden(needed)
+        ensure_permission(db, actor, *permissions, action="open", target=f"{request.method} {request.url.path}")
         return actor
 
-    checker.__name__ = f"require_{'_or_'.join(p.replace('.', '_') for p in permissions)}"
     return checker
+
+
+PurchasingEditor = Annotated[Actor, Depends(require("purchasing.edit"))]
 
 
 def get_page(
@@ -82,30 +79,33 @@ def get_page(
 
 Paging = Annotated[PageRequest, Depends(get_page)]
 
+
+# ---------------------------------------------------------------- query parameter types
+# The web app's pickers send an empty value (?lotId=) while nothing is chosen: that means "no filter".
+
+
+def _blank_to_none(value: object) -> object:
+    return None if isinstance(value, str) and not value.strip() else value
+
+
+def _blank_to_false(value: object) -> object:
+    return False if _blank_to_none(value) is None else value
+
+
+Blank = BeforeValidator(_blank_to_none)
+
+OptionalId = Annotated[str | None, Blank]
+OptionalDay = Annotated[date | None, Blank]
+#: 1/0 or true/false; empty means no.
+Flag = Annotated[bool, BeforeValidator(_blank_to_false)]
+#: Free search text, trimmed.
+SearchText = Annotated[str, AfterValidator(str.strip)]
+
 #: ?format=csv on any list returns the whole filtered list as CSV (FR-PLT-11).
-CsvFormat = Annotated[str | None, Query(alias="format", description="Send `csv` for the whole filtered list as a CSV file.")]
-
-
-def wants_csv(value: str | None) -> bool:
-    if value in (None, "", "json"):
-        return False
-    if value == "csv":
-        return True
-    raise validation({"format": "Use csv, or leave it out."})
-
-
-def optional_text(value: str | None) -> str | None:
-    """Empty query values mean "no filter" (pickers send ?q= while nothing is typed)."""
-    return value.strip() or None if value else None
-
-
-def optional_day(value: str | None, field: str) -> date | None:
-    if not value or not value.strip():
-        return None
-    try:
-        return date.fromisoformat(value.strip())
-    except ValueError as error:
-        raise validation({field: "Use a date like 2026-12-19."}) from error
-
+CsvFormat = Annotated[
+    Literal["json", "csv"] | None,
+    Blank,
+    Query(alias="format", description="`csv` for the whole filtered list as a CSV file (needs reports.export)."),
+]
 
 CSV_RESPONSE = {200: {"content": {"text/csv": {}}, "description": "The page as JSON, or the whole filtered list as CSV with ?format=csv."}}

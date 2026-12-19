@@ -63,11 +63,9 @@ export function TopVarietiesPanel({ date }: { date: IsoDate }) {
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-[13px] font-semibold">{row.sellingName}</p>
                     <p className={clsx('text-[11.5px] leading-snug', warn ? 'text-[#9a5b12]' : 'text-ink-2')}>
-                      {t('dash.varietyLine', {
-                        kg: fmt.kg(row.kgSold),
-                        status: t(lotStatusLabel(row.lotStatus)),
-                        germ: fmt.percent(row.germinationPct),
-                      })}
+                      {row.germinationPct === null
+                        ? t('dash.varietyLineUntested', { kg: fmt.kg(row.kgSold), status: t(lotStatusLabel(row.lotStatus)) })
+                        : t('dash.varietyLine', { kg: fmt.kg(row.kgSold), status: t(lotStatusLabel(row.lotStatus)), germ: fmt.percent(row.germinationPct) })}
                     </p>
                   </div>
                   <span className="shrink-0 rounded-full border border-line bg-surface px-2.5 py-0.5 font-mono text-[11px] font-medium">

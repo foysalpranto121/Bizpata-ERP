@@ -17,6 +17,7 @@ import {
   sellingName,
   TODAY,
   variety,
+  type LotRec,
 } from '../db'
 import { health } from '../settingsStore'
 import { fail, route, type Lang } from '../util'
@@ -154,6 +155,14 @@ export function salesByChannel(day: string, range: 'today' | 'week'): SalesByCha
   return { total, settledPct: total ? Math.round((settled / total) * 1000) / 10 : 0, channels: amounts.map((c) => ({ ...c, pct: total ? Math.round((c.amount / total) * 1000) / 10 : 0 })) }
 }
 
+/** The lot a selling name sells from now: the first pack size with packets left, else the lot of its newest batch. */
+function sellingLot(itemIds: string[]): LotRec | undefined {
+  const lotNo = itemIds.map((id) => currentLot(id)).find((no) => no !== null)
+  if (lotNo) return db.lots.find((x) => x.lotNo === lotNo)
+  const newest = db.batches.filter((b) => itemIds.includes(b.itemId)).sort((a, b) => b.packedOn.localeCompare(a.packedOn))[0]
+  return newest ? lot(newest.lotId) : undefined
+}
+
 function topVarieties(day: string): TopVariety[] {
   const kgBy = new Map<string, number>()
   for (const o of confirmedBetween(addDays(day, -29), day)) {
@@ -166,12 +175,12 @@ function topVarieties(day: string): TopVariety[] {
     .sort((a, b) => b[1] - a[1])
     .slice(0, 6)
     .map(([snId, grams]) => {
-      const main = db.items.filter((it) => it.sellingNameId === snId).sort((a, b) => a.packSize - b.packSize)[0]
-      const lotNo = currentLot(main.id)
-      const l = db.lots.find((x) => x.lotNo === lotNo)
+      const items = db.items.filter((it) => it.sellingNameId === snId).sort((a, b) => a.packSize - b.packSize)
+      const main = items[0]
+      const l = sellingLot(items.map((it) => it.id))
       const test = l ? latestTest(l.id) : undefined
       const lotStatus = !l ? 'open' : l.status === 'stopped' ? 'stopped' : l.status === 'recalled' ? 'recalled' : test && test.retestOn <= addDays(day, 7) ? 'retestDue' : 'open'
-      return { id: snId, sellingName: sellingName(snId).name, crop: itemCrop(main.id).name, kgSold: (grams / 1000).toFixed(3), lotStatus, germinationPct: test?.germinationPct ?? 0, code: main.code.replace(/-\d+$/, '') }
+      return { id: snId, sellingName: sellingName(snId).name, crop: itemCrop(main.id).name, kgSold: (grams / 1000).toFixed(3), lotStatus, germinationPct: test?.germinationPct ?? null, code: main.code.replace(/-\d+$/, '') }
     })
 }
 

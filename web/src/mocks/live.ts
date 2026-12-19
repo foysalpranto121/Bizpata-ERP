@@ -2,8 +2,9 @@
  * The hybrid demo's bridge to the real backend.
  *
  * With VITE_LIVE_MODULES=lots-qc the Seed Lots & QC calls (lots, bags, quality tests, recall and
- * the dashboard's QC panel) leave the browser and go to the FastAPI backend through the dev
- * server's /api proxy; every other screen keeps the in-browser demo data. Sign-in goes to the
+ * the dashboard's QC panel) leave the browser and go to the FastAPI backend through /api (the
+ * Vite proxy in development, a Vercel rewrite when deployed); every other screen keeps the
+ * in-browser demo data. Sign-in goes to the
  * backend too, so its signed token is the one every call carries: the demo routes read only the
  * person's ID from it (staff-N, the same IDs in both).
  *
@@ -31,7 +32,6 @@ export const LOTS_QC_ROUTES: ReadonlyArray<readonly [Method, string]> = [
   ['get', '/api/stock/lots'],
   ['get', '/api/stock/lots/:id'],
   ['post', '/api/stock/lots/:id/status'],
-  ['get', '/api/stock/lots/:id/status-history'],
   ['get', '/api/stock/bags'],
   ['get', '/api/purchasing/quality-tests'],
   ['post', '/api/purchasing/quality-tests'],
@@ -40,7 +40,7 @@ export const LOTS_QC_ROUTES: ReadonlyArray<readonly [Method, string]> = [
   ['get', '/api/qc/snapshot'],
 ]
 
-const OFFLINE_MESSAGE = 'The Seed Lots & QC server is not answering. Start it with: cd backend, then uv run python -m app.cli serve'
+const OFFLINE_MESSAGE = 'The Seed Lots & QC server is not answering. On this computer, start it with: cd backend, then uv run python -m app.cli serve'
 
 /** The backend's answer, or 503 LIVE_OFFLINE when it cannot be reached. */
 async function forward(request: Request): Promise<Response> {
@@ -50,7 +50,7 @@ async function forward(request: Request): Promise<Response> {
   } catch {
     return apiError(503, 'LIVE_OFFLINE', OFFLINE_MESSAGE)
   }
-  // The dev proxy answers a bare 5xx (no JSON error) when nothing listens on the backend port.
+  // A proxy answers a bare 5xx (no JSON error) when the backend is down; the backend's own errors are JSON.
   if (isOfflineAnswer(response.status, response.headers.get('Content-Type'))) return apiError(503, 'LIVE_OFFLINE', OFFLINE_MESSAGE)
   // Copy the body so the browser does not try to decode it a second time.
   const headers = new Headers(response.headers)
@@ -74,24 +74,12 @@ export function applySnapshot(snapshot: LiveSnapshot): void {
       record.statusNote = lot.statusNote
     }
   }
-  const known = (lotId: string) => byId(db.lots, lotId) !== undefined
-  db.tests = snapshot.tests
-    .filter((t) => known(t.lotId))
-    .map((t) => ({
-      id: t.id,
-      lotId: t.lotId,
-      germinationPct: t.germinationPct,
-      purityPct: t.purityPct,
-      moisturePct: t.moisturePct,
-      testedOn: t.testedOn,
-      tester: t.tester,
-      retestOn: t.retestOn,
-      note: t.note,
-    }))
+  const lotIds = new Set(db.lots.map((l) => l.id))
+  db.tests = snapshot.tests.filter((t) => lotIds.has(t.lotId))
   // Lot changes now belong to the backend; every other change stays as the demo made it.
-  const lotNos = new Set(db.lots.map((l) => `Lot ${l.lotNo}`))
-  const others = db.changes.filter((c) => !c.record.startsWith('Lot ') || !lotNos.has(c.record))
-  const live = snapshot.changes.filter((c) => lotNos.has(c.record)).map((c) => ({ ...c, at: new Date(c.at).toISOString() }))
+  const lotRecords = new Set(db.lots.map((l) => `Lot ${l.lotNo}`))
+  const others = db.changes.filter((c) => !lotRecords.has(c.record))
+  const live = snapshot.changes.filter((c) => lotRecords.has(c.record)).map((c) => ({ ...c, at: new Date(c.at).toISOString() }))
   db.changes = [...live, ...others].sort((a, b) => b.at.localeCompare(a.at))
 }
 

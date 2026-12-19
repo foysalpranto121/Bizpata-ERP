@@ -1,7 +1,7 @@
 import { X } from 'lucide-react'
 import { useRef, useState, type MouseEvent } from 'react'
 import { Outlet } from 'react-router'
-import { anyLive } from '@/api/live'
+import { anyLive, USING_MOCKS } from '@/api/live'
 import { useSession } from '@/auth/context'
 import { AgentLauncher } from '@/features/agent/AgentLauncher'
 import { useI18n } from '@/i18n/context'
@@ -11,7 +11,6 @@ import { TopBar } from './TopBar'
 import { Watermark } from './Watermark'
 
 const COLLAPSED_KEY = 'bizpata.sidebar.collapsed'
-const USING_MOCKS = import.meta.env.VITE_USE_MOCKS === 'true'
 
 /**
  * The frame around every signed-in screen. One web app serves PC and phone browsers

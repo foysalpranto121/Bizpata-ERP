@@ -5,15 +5,13 @@ decimals, percentages plain numbers, days "YYYY-MM-DD" and moments ISO timestamp
 """
 
 from datetime import datetime
-from typing import Any, Generic, Literal, TypeVar
+from typing import Any, Generic, TypeVar
 
 from pydantic import BaseModel, ConfigDict
 from pydantic.alias_generators import to_camel
 
 T = TypeVar("T")
 S = TypeVar("S")
-
-Lang = Literal["en", "bn"]
 
 
 class ApiModel(BaseModel):

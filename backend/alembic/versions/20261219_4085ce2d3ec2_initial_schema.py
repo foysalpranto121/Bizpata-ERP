@@ -1,8 +1,8 @@
 """initial schema
 
-Revision ID: 173420dbc661
+Revision ID: 4085ce2d3ec2
 Revises: 
-Create Date: 2026-12-19 06:21:10.275504+00:00
+Create Date: 2026-12-19 07:11:05.397107+00:00
 """
 
 from collections.abc import Sequence
@@ -13,7 +13,7 @@ from alembic import op
 import app.db.base
 
 
-revision: str = '173420dbc661'
+revision: str = '4085ce2d3ec2'
 down_revision: str | None = None
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
@@ -71,6 +71,7 @@ def upgrade() -> None:
     with op.batch_alter_table('change_log', schema=None) as batch_op:
         batch_op.create_index('ix_change_log_entity', ['entity_type', 'entity_id', 'occurred_at'], unique=False)
         batch_op.create_index(batch_op.f('ix_change_log_occurred_at'), ['occurred_at'], unique=False)
+        batch_op.create_index('ix_change_log_type_time', ['entity_type', 'occurred_at', 'id'], unique=False)
 
     op.create_table('crops',
     sa.Column('id', sa.String(length=40), nullable=False),
@@ -98,7 +99,6 @@ def upgrade() -> None:
     sa.Column('location', sa.String(length=80), nullable=False),
     sa.Column('password_hash', sa.String(length=255), nullable=False),
     sa.Column('is_active', sa.Boolean(), nullable=False),
-    sa.Column('last_login_at', app.db.base.UTCDateTime(), nullable=True),
     sa.Column('created_at', app.db.base.UTCDateTime(), nullable=False),
     sa.Column('updated_at', app.db.base.UTCDateTime(), nullable=False),
     sa.PrimaryKeyConstraint('id', name=op.f('pk_staff')),
@@ -234,8 +234,6 @@ def upgrade() -> None:
     sa.Column('variety_id', sa.String(length=40), nullable=False),
     sa.Column('status', sa.String(length=10), nullable=False),
     sa.Column('status_note', sa.Text(), nullable=False),
-    sa.Column('status_changed_at', app.db.base.UTCDateTime(), nullable=True),
-    sa.Column('status_changed_by', sa.String(length=120), nullable=True),
     sa.Column('row_version', sa.Integer(), nullable=False),
     sa.Column('created_at', app.db.base.UTCDateTime(), nullable=False),
     sa.Column('updated_at', app.db.base.UTCDateTime(), nullable=False),
@@ -261,25 +259,6 @@ def upgrade() -> None:
     with op.batch_alter_table('lot_arrivals', schema=None) as batch_op:
         batch_op.create_index(batch_op.f('ix_lot_arrivals_lot_id'), ['lot_id'], unique=False)
         batch_op.create_index(batch_op.f('ix_lot_arrivals_receipt_no'), ['receipt_no'], unique=False)
-
-    op.create_table('lot_status_events',
-    sa.Column('id', sa.Integer(), autoincrement=True, nullable=False),
-    sa.Column('lot_id', sa.String(length=40), nullable=False),
-    sa.Column('from_status', sa.String(length=10), nullable=False),
-    sa.Column('to_status', sa.String(length=10), nullable=False),
-    sa.Column('note', sa.Text(), nullable=False),
-    sa.Column('actor_id', sa.String(length=40), nullable=True),
-    sa.Column('actor_name', sa.String(length=120), nullable=False),
-    sa.Column('occurred_at', app.db.base.UTCDateTime(), nullable=False),
-    sa.CheckConstraint("from_status IN ('open', 'stopped', 'recalled')", name=op.f('ck_lot_status_events_from_status')),
-    sa.CheckConstraint("to_status IN ('open', 'stopped', 'recalled')", name=op.f('ck_lot_status_events_to_status')),
-    sa.CheckConstraint('from_status <> to_status', name=op.f('ck_lot_status_events_changes_status')),
-    sa.ForeignKeyConstraint(['actor_id'], ['staff.id'], name=op.f('fk_lot_status_events_actor_id_staff'), ondelete='SET NULL'),
-    sa.ForeignKeyConstraint(['lot_id'], ['lots.id'], name=op.f('fk_lot_status_events_lot_id_lots'), ondelete='RESTRICT'),
-    sa.PrimaryKeyConstraint('id', name=op.f('pk_lot_status_events'))
-    )
-    with op.batch_alter_table('lot_status_events', schema=None) as batch_op:
-        batch_op.create_index(batch_op.f('ix_lot_status_events_lot_id'), ['lot_id'], unique=False)
 
     op.create_table('pack_batches',
     sa.Column('id', sa.String(length=40), nullable=False),
@@ -322,7 +301,7 @@ def upgrade() -> None:
     sa.PrimaryKeyConstraint('id', name=op.f('pk_quality_tests'))
     )
     with op.batch_alter_table('quality_tests', schema=None) as batch_op:
-        batch_op.create_index('ix_quality_tests_lot_tested', ['lot_id', 'tested_on'], unique=False)
+        batch_op.create_index('ix_quality_tests_lot_newest', ['lot_id', 'tested_on', 'created_at', 'id'], unique=False)
         batch_op.create_index(batch_op.f('ix_quality_tests_retest_on'), ['retest_on'], unique=False)
         batch_op.create_index(batch_op.f('ix_quality_tests_tested_on'), ['tested_on'], unique=False)
 
@@ -346,6 +325,7 @@ def upgrade() -> None:
     )
     with op.batch_alter_table('bags', schema=None) as batch_op:
         batch_op.create_index(batch_op.f('ix_bags_arrival_id'), ['arrival_id'], unique=False)
+        batch_op.create_index(batch_op.f('ix_bags_location_id'), ['location_id'], unique=False)
         batch_op.create_index(batch_op.f('ix_bags_lot_id'), ['lot_id'], unique=False)
 
     op.create_table('batch_movements',
@@ -416,13 +396,14 @@ def downgrade() -> None:
     op.drop_table('batch_movements')
     with op.batch_alter_table('bags', schema=None) as batch_op:
         batch_op.drop_index(batch_op.f('ix_bags_lot_id'))
+        batch_op.drop_index(batch_op.f('ix_bags_location_id'))
         batch_op.drop_index(batch_op.f('ix_bags_arrival_id'))
 
     op.drop_table('bags')
     with op.batch_alter_table('quality_tests', schema=None) as batch_op:
         batch_op.drop_index(batch_op.f('ix_quality_tests_tested_on'))
         batch_op.drop_index(batch_op.f('ix_quality_tests_retest_on'))
-        batch_op.drop_index('ix_quality_tests_lot_tested')
+        batch_op.drop_index('ix_quality_tests_lot_newest')
 
     op.drop_table('quality_tests')
     with op.batch_alter_table('pack_batches', schema=None) as batch_op:
@@ -430,10 +411,6 @@ def downgrade() -> None:
         batch_op.drop_index(batch_op.f('ix_pack_batches_item_id'))
 
     op.drop_table('pack_batches')
-    with op.batch_alter_table('lot_status_events', schema=None) as batch_op:
-        batch_op.drop_index(batch_op.f('ix_lot_status_events_lot_id'))
-
-    op.drop_table('lot_status_events')
     with op.batch_alter_table('lot_arrivals', schema=None) as batch_op:
         batch_op.drop_index(batch_op.f('ix_lot_arrivals_receipt_no'))
         batch_op.drop_index(batch_op.f('ix_lot_arrivals_lot_id'))
@@ -478,6 +455,7 @@ def downgrade() -> None:
     op.drop_table('roles')
     op.drop_table('crops')
     with op.batch_alter_table('change_log', schema=None) as batch_op:
+        batch_op.drop_index('ix_change_log_type_time')
         batch_op.drop_index(batch_op.f('ix_change_log_occurred_at'))
         batch_op.drop_index('ix_change_log_entity')
 

@@ -460,6 +460,13 @@ export function areaUp(id: string | null | undefined, level: AreaRec['level']): 
 
 export const bagMg = (bagId: string) => db.bulkMoves.reduce((sum, m) => (m.bagId === bagId ? sum + m.mg : sum), 0)
 export const batchLeft = (batchId: string) => db.itemMoves.reduce((sum, m) => (m.batchId === batchId ? sum + m.packets : sum), 0)
+export const lotBulkMg = (lotId: string) => db.bags.reduce((sum, b) => (b.lotId === lotId ? sum + bagMg(b.id) : sum), 0)
+export const lotPacketsLeft = (lotId: string) => db.batches.reduce((sum, b) => (b.lotId === lotId ? sum + batchLeft(b.id) : sum), 0)
+
+/** A retest due within this many days (or overdue) is flagged (FR-PUR-06); the backend's RETEST_WARNING_DAYS. */
+export const RETEST_WARNING_DAYS = 7
+/** Germination below this shows in red and counts as a QC alert; the backend's LOW_GERMINATION_PCT. */
+export const LOW_GERMINATION_PCT = 80
 
 export class RuleError extends Error {
   readonly status: number

@@ -25,6 +25,7 @@ from app.core.clock import today as business_today
 from app.core.clock import utcnow
 from app.core.config import get_settings
 from app.core.security import hash_password
+from app.core.units import pct_to_bp
 from app.models import (
     AppMeta,
     Area,
@@ -39,7 +40,6 @@ from app.models import (
     Item,
     Lot,
     LotArrival,
-    LotStatusEvent,
     PackBatch,
     QualityTest,
     Role,
@@ -86,7 +86,6 @@ def doc_type(doc_no: str) -> str:
 
 @dataclass
 class SeedReport:
-    anchor_date: date
     loaded_for: date
     shifted_days: int
     counts: dict[str, int] = field(default_factory=dict)
@@ -137,7 +136,8 @@ def seed_database(
     anchor = date.fromisoformat(data["anchorDate"])
     day = today or business_today()
     shift = _Rebase(anchor, day)
-    secret = password if password is not None else get_settings().seed_demo_password
+    # One hash for every demo login: Argon2 is slow on purpose.
+    password_hash = hash_password(password if password is not None else get_settings().seed_demo_password)
     counts: dict[str, int] = {}
 
     # ---------------------------------------------------------------- people and roles
@@ -154,7 +154,7 @@ def seed_database(
                 "phone": s["phone"],
                 "post": s["post"],
                 "location": s["location"],
-                "password_hash": hash_password(secret),
+                "password_hash": password_hash,
                 "is_active": s["active"],
             }
             for s in data["staff"]
@@ -229,8 +229,6 @@ def seed_database(
     )
 
     # ---------------------------------------------------------------- lots, bags, batches and their ledgers
-    status_changes = [c for c in data["lotChanges"] if c["field"] == "status"]
-    last_change = {c["lotId"]: c for c in sorted(status_changes, key=lambda c: c["at"])}
     _bulk(
         db,
         Lot,
@@ -241,8 +239,6 @@ def seed_database(
                 "variety_id": lot["varietyId"],
                 "status": lot["status"],
                 "status_note": lot["statusNote"],
-                "status_changed_at": shift.moment(last_change[lot["id"]]["at"]) if lot["id"] in last_change else None,
-                "status_changed_by": last_change[lot["id"]]["who"] if lot["id"] in last_change else None,
                 "row_version": 1,
             }
             for lot in data["lots"]
@@ -337,9 +333,9 @@ def seed_database(
             {
                 "id": t["id"],
                 "lot_id": t["lotId"],
-                "germination_bp": round(t["germinationPct"] * 100),
-                "purity_bp": round(t["purityPct"] * 100),
-                "moisture_bp": round(t["moisturePct"] * 100),
+                "germination_bp": pct_to_bp(t["germinationPct"]),
+                "purity_bp": pct_to_bp(t["purityPct"]),
+                "moisture_bp": pct_to_bp(t["moisturePct"]),
                 "tested_on": tested_on,
                 "retest_on": shift.day(t["retestOn"]),
                 "tester": t["tester"],
@@ -405,24 +401,6 @@ def seed_database(
         ],
         counts,
     )
-    _bulk(
-        db,
-        LotStatusEvent,
-        [
-            {
-                "lot_id": c["lotId"],
-                "from_status": c["before"],
-                "to_status": c["after"],
-                "note": c["why"],
-                "actor_id": staff_by_name.get(c["who"]),
-                "actor_name": c["who"],
-                "occurred_at": shift.moment(c["at"]),
-            }
-            for c in status_changes
-            if c["before"] != c["after"]
-        ],
-        counts,
-    )
 
     now = utcnow().isoformat()
     for key, value in {
@@ -434,13 +412,13 @@ def seed_database(
         db.merge(AppMeta(key=key, value=value))
     db.commit()
 
-    report = SeedReport(anchor_date=anchor, loaded_for=day, shifted_days=shift.delta.days, counts=counts)
+    report = SeedReport(loaded_for=day, shifted_days=shift.delta.days, counts=counts)
     logger.info(
         "Seeded the demo dataset: %s lots, %s bags, %s tests, %s invoices (dates shifted %+d days).",
-        counts.get("lots"),
-        counts.get("bags"),
-        counts.get("quality_tests"),
-        counts.get("invoices"),
+        counts["lots"],
+        counts["bags"],
+        counts["quality_tests"],
+        counts["invoices"],
         report.shifted_days,
     )
     return report

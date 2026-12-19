@@ -13,17 +13,17 @@ const TONES: Record<StatusTone, string[]> = {
   warn: [
     'waiting_stock', 'waiting_approval', 'pending', 'retrying', 'retest_due', 'partial', 'held', 'new', 'partly_received',
     'unpaid', 'unreconciled', 'submitted', 'leave', 'missing', 'running', 'quoted', 'interested', 'upcoming', 'busy', 'booking',
-    'stale', 'stock_empty', 'overdue', 'review_due', 'late', 'expiring', 'no_answer', 'behind',
+    'stale', 'stock_empty', 'overdue', 'review_due', 'late', 'expiring', 'no_answer', 'behind', 'due_soon',
   ],
   bad: [
     'cancelled', 'failed', 'stopped', 'recalled', 'declined', 'returned', 'absent', 'down', 'blocked', 'lost', 'missed',
-    'scrapped', 'duplicate', 'annoyed', 'expired', 'refused',
+    'scrapped', 'duplicate', 'annoyed', 'expired', 'refused', 'low_germination',
   ],
   info: [
     'printed', 'packed', 'sent', 'in_progress', 'contacted', 'lc_opened', 'shipped', 'at_port', 'released', 'ordered',
     'previewed', 'closed', 'typed', 'ai', 'not_called', 'rework',
   ],
-  neutral: ['draft', 'waiting', 'todo', 'none', 'in_store', 'sold', 'off', 'undone', 'reversed', 'hidden'],
+  neutral: ['draft', 'waiting', 'todo', 'none', 'in_store', 'sold', 'off', 'undone', 'reversed', 'hidden', 'untested'],
 }
 
 const LOOKUP = new Map<string, StatusTone>(

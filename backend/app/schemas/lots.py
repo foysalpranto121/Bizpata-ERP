@@ -10,6 +10,8 @@ from app.schemas.quality import QualityTestOut
 from app.schemas.refs import LotRef
 
 LotSaleStatus = Literal["open", "stopped", "recalled"]
+#: The lot list's status filter: a sale status, or retest_due (retest within the warning window or overdue).
+LotListFilter = Literal["open", "stopped", "recalled", "retest_due"]
 
 
 class VarietyOut(ApiModel):
@@ -84,15 +86,6 @@ class LotBatchOut(ApiModel):
 class LotStatusChange(ApiModel):
     status: LotSaleStatus
     note: str = Field(default="", max_length=500, examples=["Farmer complaint: weak germination. Stopped until the retest."])
-
-
-class LotStatusEventOut(ApiModel):
-    id: int
-    from_status: LotSaleStatus
-    to_status: LotSaleStatus
-    note: str
-    by: str
-    at: dt.datetime
 
 
 class LotDetailOut(LotOut):

@@ -94,8 +94,8 @@ export interface Ctx {
 type Method = 'get' | 'post' | 'put'
 
 interface RouteOptions {
-  /** Permission needed for every call; null for any logged-in person. Defaults to module.view. */
-  view?: string | null
+  /** Permission needed for every call (any one of a list); null for any logged-in person. Defaults to module.view. */
+  view?: string | readonly string[] | null
 }
 
 /**
@@ -105,6 +105,7 @@ interface RouteOptions {
 export function route(method: Method, path: string, module: string, handler: (ctx: Ctx) => unknown, options: RouteOptions = {}) {
   // Reading a module needs its view permission, unless the route says otherwise.
   const view = options.view === undefined ? (module === 'platform' ? null : `${module}.view`) : options.view
+  const anyOf = view === null ? [] : typeof view === 'string' ? [view] : view
   return http[method](path, async ({ request, params }) => {
     await network()
     const session = sessionOf(request)
@@ -112,9 +113,10 @@ export function route(method: Method, path: string, module: string, handler: (ct
     try {
       if (db.modulesOff.has(module)) throw new RuleError(503, 'MODULE_OFF', `The ${module} module is switched off for repair.`)
       const url = new URL(request.url)
-      if (view && !session.can(view)) {
-        logActivity(session.staff.name, 'open', `Refused: ${url.pathname} needs ${view}`, true)
-        throw new RuleError(403, 'FORBIDDEN', `This needs the permission ${view}.`)
+      if (anyOf.length > 0 && !anyOf.some((permission) => session.can(permission))) {
+        const needed = anyOf.join(' or ')
+        logActivity(session.staff.name, 'open', `Refused: ${url.pathname} needs ${needed}`, true)
+        throw new RuleError(403, 'FORBIDDEN', `This needs the permission ${needed}.`)
       }
       const result = await handler({
         request,

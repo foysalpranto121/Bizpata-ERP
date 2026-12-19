@@ -26,13 +26,9 @@ def utcnow() -> datetime:
     return datetime.now(UTC)
 
 
-def days_until(day: date) -> int:
-    return (day - today()).days
-
-
-def warning_horizon() -> date:
-    """Retests on or before this day are due (FR-PUR-06)."""
-    return today() + timedelta(days=get_settings().retest_warning_days)
+def warning_horizon(day: date | None = None) -> date:
+    """Retests on or before this day are due, seen from `day` (default today) (FR-PUR-06)."""
+    return (day or today()) + timedelta(days=get_settings().retest_warning_days)
 
 
 @contextmanager

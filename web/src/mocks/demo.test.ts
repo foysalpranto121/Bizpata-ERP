@@ -78,6 +78,18 @@ describe('seeded records', () => {
   })
 })
 
+describe('top varieties', () => {
+  it('shows each variety\'s germination even when its packets are sold out', async () => {
+    const { token } = await login('tariqul')
+    const { status, json } = await caller(token)('GET', `/api/insights/dashboard/top-varieties?date=${TODAY}`)
+    expect(status).toBe(200)
+    const rows = json as unknown as Array<{ sellingName: string; germinationPct: number | null }>
+    expect(rows.length).toBeGreaterThan(0)
+    // A lot is either tested (a real result) or not (null, "not tested"); never a made-up 0%.
+    for (const row of rows) expect(row.germinationPct === null || row.germinationPct > 0).toBe(true)
+  })
+})
+
 describe('demo routes', () => {
   const month = TODAY.slice(0, 7)
   const lastMonth = addDays(`${month}-01`, -1).slice(0, 7)

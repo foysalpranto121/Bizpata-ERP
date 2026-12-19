@@ -71,12 +71,12 @@ def test_stop_and_reopen_a_lot(login):
 
     reopened = api.post("/api/stock/lots/lot-38/status", {"status": "open", "note": "Retest passed"})
     assert reopened.status_code == 200
-    history = api.get("/api/stock/lots/lot-38/status-history").json()
-    assert [event["toStatus"] for event in history][:2] == ["open", "stopped"]
+    history = api.get("/api/stock/lots/lot-38").json()["history"]
+    assert [entry["text"] for entry in history[:2]] == [
+        "status: stopped → open (Retest passed)",
+        "status: open → stopped (Germination check pending)",
+    ]
     assert history[0]["by"] == "Rubina Yasmin"
-
-    detail = api.get("/api/stock/lots/lot-38").json()
-    assert any("Retest passed" in entry["text"] for entry in detail["history"])
 
 
 def test_recalled_lot_can_only_reopen(login):

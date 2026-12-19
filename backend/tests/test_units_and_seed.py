@@ -6,25 +6,18 @@ import pytest
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.core.units import bp_to_pct, kg_to_mg, mask_phone, mg_to_kg, pct_to_bp
+from app.core.units import bp_to_pct, mask_phone, mg_to_kg, pct_to_bp
 from app.db.session import database
 from app.models import AppMeta, Invoice, Lot, QualityTest
 from app.seed.loader import renumber
 from app.seed.rolling import roll_dates
-from app.services.exports import _safe_cell
+from app.services.exports import safe_cell
 from tests.conftest import TODAY
 
 
 @pytest.mark.parametrize(("mg", "kg"), [(0, "0.000"), (12_500_000, "12.500"), (1_999, "0.001"), (999, "0.000"), (-2_000_000, "-2.000")])
 def test_mg_to_kg_truncates_below_a_gram(mg, kg):
     assert mg_to_kg(mg) == kg
-
-
-def test_kg_round_trip():
-    assert kg_to_mg("12.5") == 12_500_000
-    assert mg_to_kg(kg_to_mg("1774.170")) == "1774.170"
-    with pytest.raises(ValueError):
-        kg_to_mg("12kg")
 
 
 def test_percentages_are_exact():
@@ -44,7 +37,7 @@ def test_phone_mask():
 
 @pytest.mark.parametrize("value", ["=SUM(A1)", "+1", "-1+2", "@cmd"])
 def test_csv_cells_cannot_run_formulas(value):
-    assert _safe_cell(value).startswith("'")
+    assert safe_cell(value).startswith("'")
 
 
 def test_renumber_changes_only_the_year():

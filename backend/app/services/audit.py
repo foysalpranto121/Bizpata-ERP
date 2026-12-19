@@ -1,10 +1,11 @@
 """
 The audit trail (FR-PLT-05, 06). Callers add rows inside their own transaction, so a change
-and its log line are saved together or not at all.
+and its log line are saved together or not at all. Refused requests are logged too.
 """
 
 from sqlalchemy.orm import Session
 
+from app.core.errors import forbidden
 from app.models import ActivityLog, ChangeLog
 from app.services.actor import Actor
 
@@ -56,3 +57,13 @@ def log_activity(
     )
     db.add(row)
     return row
+
+
+def ensure_permission(db: Session, actor: Actor, *permissions: str, action: str, target: str) -> None:
+    """Returns when the actor holds any of the permissions; otherwise logs the refusal and raises 403."""
+    if actor.can_any(*permissions):
+        return
+    needed = " or ".join(permissions)
+    log_activity(db, actor, action, f"Refused: {target} needs {needed}", refused=True)
+    db.commit()
+    raise forbidden(needed)

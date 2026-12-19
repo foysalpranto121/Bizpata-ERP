@@ -3,13 +3,9 @@ Exact units (NFR-INT-04): weights are whole milligrams, percentages whole basis 
 (hundredths of a percent). Nothing that is stored passes through floating point.
 """
 
-import re
 from decimal import Decimal, InvalidOperation
 
-MG_PER_KG = 1_000_000
 BP_PER_PCT = 100
-
-_KG_PATTERN = re.compile(r"^(-?)(\d+)(?:\.(\d{0,6}))?$")
 
 
 def mg_to_kg(mg: int) -> str:
@@ -17,15 +13,6 @@ def mg_to_kg(mg: int) -> str:
     sign = "-" if mg < 0 else ""
     grams = abs(mg) // 1000
     return f"{sign}{grams // 1000}.{grams % 1000:03d}"
-
-
-def kg_to_mg(text: str) -> int:
-    match = _KG_PATTERN.match(text.strip())
-    if not match:
-        raise ValueError(f"Not a weight: {text!r}")
-    sign, whole, fraction = match.group(1), match.group(2), match.group(3) or ""
-    mg = int(whole) * MG_PER_KG + int(fraction.ljust(6, "0"))
-    return -mg if sign else mg
 
 
 def pct_to_bp(value: float | int | str | Decimal) -> int:
@@ -42,10 +29,8 @@ def pct_to_bp(value: float | int | str | Decimal) -> int:
     return int(scaled)
 
 
-def bp_to_pct(bp: int | None) -> float | None:
+def bp_to_pct(bp: int) -> float:
     """8450 -> 84.5 (for JSON; exact because the stored value is whole hundredths)."""
-    if bp is None:
-        return None
     return float(Decimal(bp) / BP_PER_PCT)
 
 

@@ -3,11 +3,10 @@
 from datetime import date, datetime
 
 from sqlalchemy import CheckConstraint, Date, ForeignKey, Index, Integer, String, Text
-from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.clock import utcnow
 from app.db.base import Base, UTCDateTime
-from app.models.lots import Lot
 
 
 class QualityTest(Base):
@@ -23,7 +22,8 @@ class QualityTest(Base):
         CheckConstraint("purity_bp BETWEEN 0 AND 10000", name="purity_range"),
         CheckConstraint("moisture_bp BETWEEN 0 AND 10000", name="moisture_range"),
         CheckConstraint("retest_on > tested_on", name="retest_after_test"),
-        Index("ix_quality_tests_lot_tested", "lot_id", "tested_on"),
+        # Serves "each lot's newest test": partition by lot, newest day, then the one recorded last.
+        Index("ix_quality_tests_lot_newest", "lot_id", "tested_on", "created_at", "id"),
     )
 
     id: Mapped[str] = mapped_column(String(40), primary_key=True)
@@ -37,5 +37,3 @@ class QualityTest(Base):
     note: Mapped[str] = mapped_column(Text, default="")
     recorded_by_id: Mapped[str | None] = mapped_column(ForeignKey("staff.id", ondelete="SET NULL"))
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
-
-    lot: Mapped[Lot] = relationship(lazy="joined")

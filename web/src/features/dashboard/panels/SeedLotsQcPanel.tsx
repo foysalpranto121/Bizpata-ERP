@@ -4,27 +4,17 @@ import { AlertTriangle, ArrowUpRight, CalendarClock, FlaskConical, Package, Shie
 import { Link } from 'react-router'
 import { isLive } from '@/api/live'
 import { qcApi } from '@/api/endpoints'
-import type { QcAttentionItem, QcAttentionReason, QcOverview } from '@/api/types'
+import type { QcAttentionItem, QcOverview } from '@/api/types'
 import { buttonClass } from '@/components/buttonClass'
+import { LiveBadge } from '@/components/LiveBadge'
 import { Panel } from '@/components/Panel'
 import { QueryState } from '@/components/QueryState'
 import { Skeleton } from '@/components/Skeleton'
 import { StatusBadge } from '@/components/StatusBadge'
-import type { StatusTone } from '@/components/statusTones'
 import { useI18n } from '@/i18n/context'
 import type { IsoDate } from '@/i18n/format'
-import type { MessageKey } from '@/i18n/messages'
+import { qcReasonLabel } from '../labels'
 import { KpiTile } from '../parts'
-
-const REASON_TONE: Record<QcAttentionReason, StatusTone> = {
-  recalled: 'bad',
-  stopped: 'bad',
-  overdue: 'warn',
-  low_germination: 'bad',
-  due_soon: 'warn',
-  untested: 'neutral',
-}
-const reasonLabel = (reason: QcAttentionReason): MessageKey => `dash.qcReason.${reason}`
 
 /**
  * Part 08: Seed Lots & QC (FR-PUR-05 to 07). Lot counts, retests due, germination, stock, the
@@ -80,23 +70,6 @@ export function SeedLotsQcPanel({ date, className }: { date: IsoDate; className?
         )}
       </QueryState>
     </Panel>
-  )
-}
-
-export function LiveBadge() {
-  const { t } = useI18n()
-  return (
-    <span
-      title={t('dash.qcLiveHint')}
-      className="inline-flex items-center gap-1.5 rounded-full border border-primary/25 bg-brand-soft px-2 py-0.5 text-[11px] font-semibold text-primary"
-    >
-      <span aria-hidden className="relative flex size-1.5">
-        <span className="absolute inline-flex size-full animate-ping rounded-full bg-primary/60 motion-reduce:hidden" />
-        <span className="relative inline-flex size-1.5 rounded-full bg-primary" />
-      </span>
-      {t('app.liveBadge')}
-      <span className="sr-only">: {t('dash.qcLiveHint')}</span>
-    </span>
   )
 }
 
@@ -180,7 +153,7 @@ function AttentionRow({ item }: { item: QcAttentionItem }) {
         <div className="min-w-0 flex-1">
           <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <span className="font-mono text-[12px] font-semibold">{item.lot.lotNo}</span>
-            <StatusBadge status={item.reason} tone={REASON_TONE[item.reason]} label={t(reasonLabel(item.reason))} />
+            <StatusBadge status={item.reason} label={t(qcReasonLabel(item.reason))} />
           </p>
           <p className="mt-0.5 truncate text-[11.5px] text-ink-2">
             {item.lot.crop} · {item.lot.variety}

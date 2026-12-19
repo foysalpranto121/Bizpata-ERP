@@ -8,7 +8,7 @@ from dataclasses import dataclass
 
 from fastapi.responses import Response
 from sqlalchemy import Select, distinct, func, or_, select
-from sqlalchemy.orm import Session, aliased, lazyload
+from sqlalchemy.orm import Session, aliased
 
 from app.core.units import mask_phone
 from app.models import Area, Customer, Invoice, InvoiceAllocation, Lot, PackBatch
@@ -17,8 +17,8 @@ from app.schemas.recall import RecallRowOut, RecallSummary
 from app.services import audit
 from app.services.actor import Actor
 from app.services.exports import csv_response
-from app.services.paging import PageRequest, count_rows, page_of
-from app.services.stock_queries import like_pattern
+from app.services.paging import PageRequest, page_of
+from app.services.stock_queries import text_search
 
 District = aliased(Area, name="district")
 
@@ -41,7 +41,6 @@ def _filtered(filters: RecallFilters) -> Select:
         .join(Customer, Customer.id == Invoice.customer_id)
         .join(PackBatch, PackBatch.id == InvoiceAllocation.batch_id)
         .outerjoin(District, District.id == Customer.district_id)
-        .options(lazyload("*"))
     )
     targets = []
     if filters.batch_id:
@@ -49,9 +48,8 @@ def _filtered(filters: RecallFilters) -> Select:
     if filters.lot_id:
         targets.append(PackBatch.lot_id == filters.lot_id)
     stmt = stmt.where(or_(*targets))
-    if text := filters.q.strip():
-        pattern = like_pattern(text)
-        stmt = stmt.where(or_(Customer.name.ilike(pattern, escape="\\"), Invoice.invoice_no.ilike(pattern, escape="\\")))
+    if filters.q:
+        stmt = stmt.where(text_search(filters.q, Customer.name, Invoice.invoice_no))
     return stmt.order_by(Invoice.invoice_date.desc(), Invoice.invoice_no.desc(), InvoiceAllocation.id)
 
 
@@ -71,7 +69,8 @@ def _row_out(row, actor: Actor) -> RecallRowOut:
     )
 
 
-def _summary(db: Session, stmt: Select) -> RecallSummary:
+def _totals(db: Session, stmt: Select) -> tuple[int, RecallSummary]:
+    """The number of rows and the summary figures for the whole filtered list, in one query."""
     sub = (
         stmt.order_by(None)
         .with_only_columns(
@@ -82,15 +81,16 @@ def _summary(db: Session, stmt: Select) -> RecallSummary:
         )
         .subquery("recall_rows")
     )
-    figures = db.execute(
+    rows, customers, districts, invoices, packets = db.execute(
         select(
+            func.count(),
             func.count(distinct(sub.c.customer_id)),
             func.count(distinct(sub.c.district_id)),
             func.count(distinct(sub.c.invoice_id)),
             func.coalesce(func.sum(sub.c.packets), 0),
         )
     ).one()
-    return RecallSummary(customers=figures[0], districts=figures[1], invoices=figures[2], packets=int(figures[3]))
+    return int(rows), RecallSummary(customers=customers, districts=districts, invoices=invoices, packets=int(packets))
 
 
 def _target_label(db: Session, filters: RecallFilters) -> str:
@@ -109,11 +109,8 @@ def recall_list(db: Session, actor: Actor, filters: RecallFilters, page: PageReq
     # Who looked at a buyer list is worth knowing: it holds customers' phone numbers.
     audit.log_activity(db, actor, "open", f"Recall list for {_target_label(db, filters)}")
     db.commit()
-    return SummaryPage[RecallRowOut, RecallSummary](
-        items=[_row_out(row, actor) for row in rows],
-        total=count_rows(db, stmt),
-        summary=_summary(db, stmt),
-    )
+    total, summary = _totals(db, stmt)
+    return SummaryPage[RecallRowOut, RecallSummary](items=[_row_out(row, actor) for row in rows], total=total, summary=summary)
 
 
 def export_recall(db: Session, actor: Actor, filters: RecallFilters) -> Response:

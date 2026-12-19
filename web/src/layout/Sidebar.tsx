@@ -3,6 +3,7 @@ import { ChevronDown, ChevronRight, LogOut, SlidersHorizontal } from 'lucide-rea
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { NavLink, useLocation } from 'react-router'
 import { isLiveScreen } from '@/api/live'
+import { LiveBadge } from '@/components/LiveBadge'
 import logo from '@/assets/bizpata-logo.png'
 import { useAuth, useSession } from '@/auth/context'
 import { Button } from '@/components/Button'
@@ -133,12 +134,7 @@ function SectionItem({ section, isOpen, isCurrent, onToggle, onNavigate, activeL
                   }
                 >
                   <span className="min-w-0 flex-1 truncate">{t(page.label)}</span>
-                  {isLiveScreen(page.path) && (
-                    <span title={t('app.liveBadgeHint')} className="shrink-0 rounded-full bg-primary px-1.5 py-px text-[9.5px] font-semibold tracking-wide text-white">
-                      {t('app.liveBadge')}
-                      <span className="sr-only">: {t('app.liveBadgeHint')}</span>
-                    </span>
-                  )}
+                  {isLiveScreen(page.path) && <LiveBadge compact />}
                 </NavLink>
               </li>
             )

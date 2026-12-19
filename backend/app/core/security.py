@@ -8,7 +8,6 @@ Passwords and login tokens (FR-PLT-01).
 """
 
 import uuid
-from dataclasses import dataclass
 from datetime import timedelta
 
 import jwt
@@ -31,18 +30,11 @@ def verify_password(password: str, password_hash: str) -> bool:
         return False
 
 
-@dataclass(frozen=True)
-class TokenClaims:
-    subject: str
-    token_id: str
-
-
-def create_access_token(staff_id: str, name: str) -> str:
+def create_access_token(staff_id: str) -> str:
     settings = get_settings()
     now = utcnow()
     payload = {
         "sub": staff_id,
-        "name": name,
         "iss": settings.jwt_issuer,
         "iat": int(now.timestamp()),
         "exp": int((now + timedelta(hours=settings.access_token_hours)).timestamp()),
@@ -51,8 +43,8 @@ def create_access_token(staff_id: str, name: str) -> str:
     return jwt.encode(payload, settings.jwt_secret, algorithm=settings.jwt_algorithm)
 
 
-def decode_access_token(token: str) -> TokenClaims | None:
-    """The token's subject when its signature, issuer and expiry are good; otherwise None."""
+def decode_access_token(token: str) -> str | None:
+    """The token's subject (a staff id) when its signature, issuer and expiry are good; otherwise None."""
     settings = get_settings()
     try:
         payload = jwt.decode(
@@ -64,4 +56,4 @@ def decode_access_token(token: str) -> TokenClaims | None:
         )
     except jwt.PyJWTError:
         return None
-    return TokenClaims(subject=str(payload["sub"]), token_id=str(payload.get("jti", "")))
+    return str(payload["sub"])

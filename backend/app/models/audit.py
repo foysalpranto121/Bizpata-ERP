@@ -14,7 +14,10 @@ from app.db.base import Base, UTCDateTime
 
 class ChangeLog(Base):
     __tablename__ = "change_log"
-    __table_args__ = (Index("ix_change_log_entity", "entity_type", "entity_id", "occurred_at"),)
+    __table_args__ = (
+        Index("ix_change_log_entity", "entity_type", "entity_id", "occurred_at"),
+        Index("ix_change_log_type_time", "entity_type", "occurred_at", "id"),
+    )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     occurred_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow, index=True)

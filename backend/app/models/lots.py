@@ -9,11 +9,10 @@ import enum
 from datetime import date, datetime
 
 from sqlalchemy import BigInteger, CheckConstraint, Date, ForeignKey, Index, Integer, String, Text
-from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.clock import utcnow
 from app.db.base import Base, TimestampMixin, UTCDateTime
-from app.models.masters import Item, Variety, WarehouseLocation
 
 
 class LotStatus(enum.StrEnum):
@@ -28,7 +27,8 @@ LOT_STATUSES = tuple(status.value for status in LotStatus)
 class Lot(TimestampMixin, Base):
     """
     One supplier lot of one variety (FR-PUR-02). Sale status: open, stopped (no packing or sale
-    until reopened) or recalled (stopped, and every buyer is listed to call back).
+    until reopened) or recalled (stopped, and every buyer is listed to call back). Each change is
+    kept in change_log with who, when and why.
     """
 
     __tablename__ = "lots"
@@ -39,13 +39,8 @@ class Lot(TimestampMixin, Base):
     variety_id: Mapped[str] = mapped_column(ForeignKey("varieties.id", ondelete="RESTRICT"), index=True)
     status: Mapped[str] = mapped_column(String(10), default=LotStatus.OPEN.value, index=True)
     status_note: Mapped[str] = mapped_column(Text, default="")
-    status_changed_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
-    status_changed_by: Mapped[str | None] = mapped_column(String(120))
     #: Optimistic locking: two people changing the same lot at once get a conflict, not a lost update.
     row_version: Mapped[int] = mapped_column(Integer, default=1)
-
-    variety: Mapped[Variety] = relationship(lazy="joined")
-    arrivals: Mapped[list["LotArrival"]] = relationship(back_populates="lot", order_by="LotArrival.received_on")
 
     __mapper_args__ = {"version_id_col": row_version}
 
@@ -60,8 +55,6 @@ class LotArrival(TimestampMixin, Base):
     receipt_no: Mapped[str] = mapped_column(String(30), index=True)
     received_on: Mapped[date] = mapped_column(Date)
 
-    lot: Mapped[Lot] = relationship(back_populates="arrivals")
-
 
 class Bag(TimestampMixin, Base):
     """A bulk bag. FIFO takes the oldest arrival first within a variety (FR-STK-02)."""
@@ -73,14 +66,11 @@ class Bag(TimestampMixin, Base):
     bag_no: Mapped[str] = mapped_column(String(20), unique=True)
     lot_id: Mapped[str] = mapped_column(ForeignKey("lots.id", ondelete="RESTRICT"), index=True)
     arrival_id: Mapped[str] = mapped_column(ForeignKey("lot_arrivals.id", ondelete="RESTRICT"), index=True)
-    location_id: Mapped[str] = mapped_column(ForeignKey("warehouse_locations.id", ondelete="RESTRICT"))
+    location_id: Mapped[str] = mapped_column(ForeignKey("warehouse_locations.id", ondelete="RESTRICT"), index=True)
     #: Weight when the bag was made, in milligrams.
     received_mg: Mapped[int] = mapped_column(BigInteger)
     #: Set when the bag was split off a bigger one by repacking (FR-STK-03).
     parent_bag_id: Mapped[str | None] = mapped_column(ForeignKey("bags.id", ondelete="RESTRICT"))
-
-    location: Mapped[WarehouseLocation] = relationship(lazy="joined")
-    arrival: Mapped[LotArrival] = relationship(lazy="joined")
 
 
 class BagMovement(Base):
@@ -117,8 +107,6 @@ class PackBatch(TimestampMixin, Base):
     #: Fixed when the packing job finished; hidden from officers (NFR-SEC-02).
     cost_per_kg_poisha: Mapped[int] = mapped_column(BigInteger, default=0)
 
-    item: Mapped[Item] = relationship(lazy="joined")
-
 
 class BatchMovement(Base):
     """One move of packets in or out of a batch (packing, sale, return, re-sticker, count)."""
@@ -136,23 +124,3 @@ class BatchMovement(Base):
     doc_no: Mapped[str] = mapped_column(String(40))
     moved_on: Mapped[date] = mapped_column(Date)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
-
-
-class LotStatusEvent(Base):
-    """Every sale-status change of a lot, with who and why: the recall trail (FR-PUR-07, FR-PLT-05)."""
-
-    __tablename__ = "lot_status_events"
-    __table_args__ = (
-        CheckConstraint(f"from_status IN {LOT_STATUSES}", name="from_status"),
-        CheckConstraint(f"to_status IN {LOT_STATUSES}", name="to_status"),
-        CheckConstraint("from_status <> to_status", name="changes_status"),
-    )
-
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    lot_id: Mapped[str] = mapped_column(ForeignKey("lots.id", ondelete="RESTRICT"), index=True)
-    from_status: Mapped[str] = mapped_column(String(10))
-    to_status: Mapped[str] = mapped_column(String(10))
-    note: Mapped[str] = mapped_column(Text)
-    actor_id: Mapped[str | None] = mapped_column(ForeignKey("staff.id", ondelete="SET NULL"))
-    actor_name: Mapped[str] = mapped_column(String(120))
-    occurred_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
