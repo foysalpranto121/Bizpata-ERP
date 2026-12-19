@@ -25,6 +25,7 @@ import {
   realStock,
   sellingBatches,
   TODAY,
+  YEAR,
   type ActivityRec,
   type BatchRec,
   type CustomerRec,
@@ -296,13 +297,13 @@ function seedLotsAndPacking() {
         receiptSerial++
         const date = daysAgo(age - a * 12)
         const arrivalId = newId('arr')
-        db.arrivals.push({ id: arrivalId, lotId, receiptId: `gr-${receiptSerial}`, receiptNo: `GR-2026-${String(receiptSerial).padStart(4, '0')}`, date })
+        db.arrivals.push({ id: arrivalId, lotId, receiptId: `gr-${receiptSerial}`, receiptNo: `GR-${YEAR}-${String(receiptSerial).padStart(4, '0')}`, date })
         const bags = r.int(2, 4)
         for (let b = 0; b < bags; b++) {
           const kgEach = smallSeed.has(cropId) ? r.int(4, 12) : cropId === 'crop-ok' || cropId === 'crop-ra' ? r.int(40, 60) : r.int(12, 30)
           const bagId = newId('bag')
           db.bags.push({ id: bagId, bagNo: `BG-${String(bagSerial++).padStart(5, '0')}`, lotId, arrivalId, locationId: `loc-${r.int(1, 7)}`, receivedMg: mg(kgEach), parentBagId: null })
-          db.bulkMoves.push({ bagId, mg: mg(kgEach), doc: `GR-2026-${String(receiptSerial).padStart(4, '0')}`, date })
+          db.bulkMoves.push({ bagId, mg: mg(kgEach), doc: `GR-${YEAR}-${String(receiptSerial).padStart(4, '0')}`, date })
         }
       }
       // Quality tests (FR-PUR-05).
@@ -351,7 +352,7 @@ function seedLotsAndPacking() {
         const made = Math.min(wantPackets, Math.floor((available * 0.6) / (size * 1000 * 1.02)))
         if (made < 20) continue
         jobSerial++
-        const jobNo = `PJ-2026-${String(jobSerial).padStart(4, '0')}`
+        const jobNo = `PJ-${YEAR}-${String(jobSerial).padStart(4, '0')}`
         const issueMg = Math.round(made * size * 1000 * 1.015)
         const returnMg = Math.round(made * size * 1000 * 0.004)
         let toIssue = issueMg
@@ -369,7 +370,7 @@ function seedLotsAndPacking() {
         entries.push({ id: newId('en'), at: isoAt(packedOn, 16, 5), kind: 'return_packets' as const, mg: null, packets: 7, bagId: null, by: 'Abdul Karim' })
         const batchId = newId('pb')
         const costPerKg = Math.round((COST_PER_KG.get(varietyId)! * 1.04 + 180) * 100)
-        db.batches.push({ id: batchId, number: `PB-2026-${String(++batchSerial).padStart(4, '0')}`, itemId, lotId: lotRec.id, packedOn, made, costPerKg })
+        db.batches.push({ id: batchId, number: `PB-${YEAR}-${String(++batchSerial).padStart(4, '0')}`, itemId, lotId: lotRec.id, packedOn, made, costPerKg })
         db.itemMoves.push({ batchId, packets: made, doc: jobNo, date: packedOn })
         db.packingJobs.push({ id: newId('pj'), number: jobNo, lotId: lotRec.id, itemId, status: 'finished', startedOn: packedOn, finishedOn: packedOn, officer: 'Abdul Karim', entries, made, batchId })
       }
@@ -392,7 +393,7 @@ function seedLotsAndPacking() {
   const bag = db.bags.find((b) => b.lotId === pumpkinLot.id && bagMg(b.id) > mg(6))
   if (bag) {
     jobSerial++
-    const jobNo = `PJ-2026-${String(jobSerial).padStart(4, '0')}`
+    const jobNo = `PJ-${YEAR}-${String(jobSerial).padStart(4, '0')}`
     moveBulk(bag.id, -mg(5), jobNo, TODAY)
     db.packingJobs.push({
       id: 'pj-open',
