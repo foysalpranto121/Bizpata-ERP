@@ -15,9 +15,11 @@ import { insightsRoutes, seedHistory } from './routes/insights'
 import { mastersRoutes } from './routes/masters'
 import { platformRoutes } from './routes/platform'
 import { purchasingRoutes, seedPurchasing } from './routes/purchasing'
+import { qcRoutes } from './routes/qc'
 import { salesRoutes, seedReturns } from './routes/sales'
 import { seedResticker, stockRoutes } from './routes/stock'
 import { seedWork, taskByIdRoutes, workRoutes } from './routes/work'
+import { liveHandlers } from './live'
 import { seed } from './seed'
 import { apiError, demoToken, publicSession, sessionFor, sessionOf } from './util'
 
@@ -52,6 +54,9 @@ seedBankStatement()
 syncCounters(usedNumbers())
 
 export const handlers = [
+  // Hybrid demo: modules in VITE_LIVE_MODULES (and sign-in) go to the real backend first.
+  ...liveHandlers(),
+
   // ---------------------------------------------------------------- auth (FR-PLT-01)
   // Demo sign-in: any password; the login picks the person ("officer" is a call-centre officer).
   // An unknown login signs in as the MD, so the demo always opens.
@@ -72,6 +77,7 @@ export const handlers = [
 
   ...mastersRoutes,
   ...stockRoutes,
+  ...qcRoutes,
   ...availabilityRoutes,
   ...salesRoutes,
   ...dispatchRoutes,

@@ -2,6 +2,7 @@ import clsx from 'clsx'
 import { ChevronDown, ChevronRight, LogOut, SlidersHorizontal } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { NavLink, useLocation } from 'react-router'
+import { isLiveScreen } from '@/api/live'
 import logo from '@/assets/bizpata-logo.png'
 import { useAuth, useSession } from '@/auth/context'
 import { Button } from '@/components/Button'
@@ -126,12 +127,18 @@ function SectionItem({ section, isOpen, isCurrent, onToggle, onNavigate, activeL
                   onClick={onNavigate}
                   className={({ isActive }) =>
                     clsx(
-                      'block rounded-lg px-2 py-1.5 text-[12.5px] leading-tight transition-colors',
+                      'flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-[12.5px] leading-tight transition-colors',
                       isActive ? 'bg-brand-soft font-semibold text-primary' : 'text-ink-2 hover:bg-inset hover:text-ink',
                     )
                   }
                 >
-                  {t(page.label)}
+                  <span className="min-w-0 flex-1 truncate">{t(page.label)}</span>
+                  {isLiveScreen(page.path) && (
+                    <span title={t('app.liveBadgeHint')} className="shrink-0 rounded-full bg-primary px-1.5 py-px text-[9.5px] font-semibold tracking-wide text-white">
+                      {t('app.liveBadge')}
+                      <span className="sr-only">: {t('app.liveBadgeHint')}</span>
+                    </span>
+                  )}
                 </NavLink>
               </li>
             )

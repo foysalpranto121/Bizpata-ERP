@@ -65,7 +65,7 @@ function LotDrawer({ id, onClose }: { id: string; onClose: () => void }) {
   const changeStatus = async (note: string) => {
     await stockApi.setLotStatus(id, changing!, note)
     toast.success(t('common.saved'))
-    for (const key of [['lot', id], ['lots'], ['real-stock'], ['bulk-stock']]) void queryClient.invalidateQueries({ queryKey: key })
+    for (const key of [['lot', id], ['lots'], ['real-stock'], ['bulk-stock'], ['dashboard'], ['quality-tests']]) void queryClient.invalidateQueries({ queryKey: key })
   }
   return (
     <Modal open side onClose={onClose} title={lot ? `${t('f.lot')} ${lot.lotNo}` : t('common.loading')} description={lot && `${lot.crop.name} · ${lot.variety.name}`}>

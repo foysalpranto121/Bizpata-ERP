@@ -14,6 +14,7 @@ dependencies = [
     "pyjwt>=2.8",
     "pwdlib[argon2]>=0.2",
     "tzdata>=2024.1",
+    "python-multipart>=0.0.9",
 ]
 
 [dependency-groups]
@@ -29,16 +30,27 @@ package = false
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-q"
-filterwarnings = ["error::sqlalchemy.exc.SAWarning"]
+filterwarnings = [
+    "error::sqlalchemy.exc.SAWarning",
+    # Starlette 1.x nudges TestClient users towards httpx2; httpx still works.
+    "ignore:Using `httpx` with `starlette.testclient`",
+]
 
 [tool.ruff]
-line-length = 120
+line-length = 150
 target-version = "py311"
 extend-exclude = ["alembic/versions"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF", "N"]
-ignore = ["B008", "RUF012"]
+# RUF001-003: en dashes and curly quotes in user-facing text are intended.
+ignore = ["B008", "RUF001", "RUF002", "RUF003", "RUF012"]
+
+[tool.ruff.lint.isort]
+# backend/alembic/ holds migrations; the `alembic` import is the library.
+known-third-party = ["alembic"]
+known-first-party = ["app", "tests"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/*" = ["N802"]
+"tests/conftest.py" = ["E402"]

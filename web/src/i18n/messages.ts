@@ -18,6 +18,12 @@ export const messages = {
     en: 'Demo data: not connected to the ERP server',
     bn: 'ডেমো ডেটা: ইআরপি সার্ভারে সংযুক্ত নয়',
   },
+  'app.hybridBanner': {
+    en: 'Seed Lots & QC runs on the live server; other screens show demo data',
+    bn: 'বীজ লট ও মান নিয়ন্ত্রণ লাইভ সার্ভারে চলছে; বাকি পাতায় ডেমো ডেটা',
+  },
+  'app.liveBadge': { en: 'Live', bn: 'লাইভ' },
+  'app.liveBadgeHint': { en: 'Answered by the live server', bn: 'লাইভ সার্ভার থেকে আসছে' },
 
   // Common actions and words
   'common.retry': { en: 'Retry', bn: 'আবার চেষ্টা করুন' },
@@ -60,6 +66,18 @@ export const messages = {
     bn: 'ইআরপি সার্ভারে পৌঁছানো যাচ্ছে না। অফিস নেটওয়ার্ক দেখুন।',
   },
   'error.UNAUTHORIZED': { en: 'Your session has ended. Please log in again.', bn: 'আপনার সেশন শেষ। আবার লগইন করুন।' },
+  'error.LIVE_OFFLINE': {
+    en: 'The Seed Lots & QC server is not answering. Start the backend and try again.',
+    bn: 'বীজ লট ও মান নিয়ন্ত্রণ সার্ভার সাড়া দিচ্ছে না। ব্যাকএন্ড চালু করে আবার চেষ্টা করুন।',
+  },
+  'error.TOO_MANY_ATTEMPTS': {
+    en: 'Too many wrong passwords. Wait a few minutes and try again.',
+    bn: 'অনেকবার ভুল পাসওয়ার্ড। কয়েক মিনিট অপেক্ষা করে আবার চেষ্টা করুন।',
+  },
+  'error.CONFLICT': {
+    en: 'Someone else changed this a moment ago. Reload and try again.',
+    bn: 'এইমাত্র অন্য কেউ এটি বদলেছেন। আবার লোড করে চেষ্টা করুন।',
+  },
   'error.generic': { en: 'Couldn’t load this.', bn: 'এটি লোড করা যায়নি।' },
   'error.panelTitle': { en: '{title} didn’t load', bn: '{title} লোড হয়নি' },
   'error.loginFailed': { en: 'Login or password is wrong.', bn: 'লগইন বা পাসওয়ার্ড ভুল।' },
@@ -75,6 +93,10 @@ export const messages = {
     bn: 'ইআরপিতে আপনার প্রতিটি কাজ আপনার নাম ও সময়সহ রেকর্ড করা হয়।',
   },
   'login.demo': { en: 'Demo mode: any password works. Pick a person to see the screens as they do:', bn: 'ডেমো মোড: যেকোনো পাসওয়ার্ড চলবে। কার চোখে স্ক্রিন দেখবেন, বেছে নিন:' },
+  'login.demoLive': {
+    en: 'Live server: every demo login uses the password “demo”. Pick a person to see the screens as they do:',
+    bn: 'লাইভ সার্ভার: প্রতিটি ডেমো লগইনের পাসওয়ার্ড “demo”। কার চোখে স্ক্রিন দেখবেন, বেছে নিন:',
+  },
 
   // Top bar
   'shell.welcome': { en: 'Welcome, {name}', bn: 'স্বাগতম, {name}' },
@@ -156,6 +178,35 @@ export const messages = {
     en: 'Answers only read the ERP. They never change anything.',
     bn: 'উত্তর শুধু ইআরপি পড়ে, কিছুই বদলায় না।',
   },
+
+  // Dashboard: Part 08 (Seed Lots & QC)
+  'dash.qc': { en: 'Seed Lots & QC', bn: 'বীজ লট ও মান নিয়ন্ত্রণ' },
+  'dash.qcOpenLots': { en: 'Open lots', bn: 'চালু লট' },
+  'dash.qcLotsLine': { en: '{stopped} stopped · {recalled} recalled', bn: '{stopped}টি বন্ধ · {recalled}টি প্রত্যাহার' },
+  'dash.qcRetest': { en: 'Retests due', bn: 'পুনঃপরীক্ষা বাকি' },
+  'dash.qcRetestLine': { en: '{overdue} overdue · {soon} within {days} days', bn: '{overdue}টি মেয়াদোত্তীর্ণ · {days} দিনের মধ্যে {soon}টি' },
+  'dash.qcGermination': { en: 'Average germination', bn: 'গড় অঙ্কুরোদগম' },
+  'dash.qcGermLine': { en: '{count} open lot below {pct}|{count} open lots below {pct}', bn: '{pct}-এর নিচে {count}টি চালু লট' },
+  'dash.qcStock': { en: 'Seed in stock', bn: 'মজুদ বীজ' },
+  'dash.qcStockLine': { en: '{packets} packets · {count} test in 30 days|{packets} packets · {count} tests in 30 days', bn: '{packets} প্যাকেট · ৩০ দিনে {count}টি পরীক্ষা' },
+  'dash.qcAttention': { en: 'Needs attention', bn: 'নজর দিতে হবে' },
+  'dash.qcAllClear': { en: 'Every open lot is tested and in date.', bn: 'সব চালু লট পরীক্ষিত ও মেয়াদের মধ্যে।' },
+  'dash.qcReason.recalled': { en: 'Recalled', bn: 'প্রত্যাহার' },
+  'dash.qcReason.stopped': { en: 'Sale stopped', bn: 'বিক্রি বন্ধ' },
+  'dash.qcReason.overdue': { en: 'Retest overdue', bn: 'পুনঃপরীক্ষার মেয়াদ পার' },
+  'dash.qcReason.low_germination': { en: 'Low germination', bn: 'কম অঙ্কুরোদগম' },
+  'dash.qcReason.due_soon': { en: 'Retest soon', bn: 'শিগগির পুনঃপরীক্ষা' },
+  'dash.qcReason.untested': { en: 'Not tested', bn: 'পরীক্ষা হয়নি' },
+  'dash.qcDaysLate': { en: '{n} day late|{n} days late', bn: '{n} দিন দেরি' },
+  'dash.qcDaysLeft': { en: 'in {n} day|in {n} days', bn: '{n} দিন পর' },
+  'dash.qcDueToday': { en: 'due today', bn: 'আজই' },
+  'dash.qcByCrop': { en: 'Germination by crop', bn: 'ফসল অনুযায়ী অঙ্কুরোদগম' },
+  'dash.qcByCropNote': { en: 'Newest test of each open lot · scale {from}–{to} · line at {pct}', bn: 'প্রতিটি চালু লটের সর্বশেষ পরীক্ষা · মাপ {from}–{to} · রেখা {pct}' },
+  'dash.qcCropTip': { en: '{crop}: {pct} average over {n} lot, {low} low|{crop}: {pct} average over {n} lots, {low} low', bn: '{crop}: {n}টি লটে গড় {pct}, {low}টি কম' },
+  'dash.qcLow': { en: 'Low', bn: 'কম' },
+  'dash.qcRecent': { en: 'Latest tests', bn: 'সর্বশেষ পরীক্ষা' },
+  'dash.qcRecall': { en: 'Trace buyers', bn: 'ক্রেতা খুঁজুন' },
+  'dash.qcLiveHint': { en: 'Live: answered by the Seed Lots & QC server', bn: 'লাইভ: বীজ লট ও মান নিয়ন্ত্রণ সার্ভার থেকে' },
 
   // Navigation: sections (sidebar order follows the Figma design)
   'nav.dashboard': { en: 'Dashboard', bn: 'ড্যাশবোর্ড' },
@@ -2688,6 +2739,8 @@ export const messages = {
   'login.demo.callHead': { en: 'Call centre head', bn: 'কল সেন্টার প্রধান' },
   'login.demo.accounts': { en: 'Accounts', bn: 'হিসাব' },
   'login.demo.hr': { en: 'HR', bn: 'এইচআর' },
+  'login.demo.qc': { en: 'QC officer', bn: 'কিউসি অফিসার' },
+  'login.demo.store': { en: 'Store keeper', bn: 'স্টোর কিপার' },
   'appr.more': { en: '{count} more in the approval inbox', bn: 'অনুমোদন ইনবক্সে আরও {count}টি' },
   // ---------------------------------------------------------------- the MD's floating AI agent (FR-INS-05, 06, 09)
   'agent.name': { en: 'Bizpata AI', bn: 'বীজপাতা এআই' },

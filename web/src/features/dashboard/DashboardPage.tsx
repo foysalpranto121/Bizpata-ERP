@@ -5,6 +5,7 @@ import { OrdersOverviewPanel } from './panels/OrdersOverviewPanel'
 import { SalesAnalyticsPanel } from './panels/SalesAnalyticsPanel'
 import { SalesCountsPanel } from './panels/SalesCountsPanel'
 import { SalesOverviewPanel } from './panels/SalesOverviewPanel'
+import { SeedLotsQcPanel } from './panels/SeedLotsQcPanel'
 import { TopVarietiesPanel } from './panels/TopVarietiesPanel'
 import { useDashboardDate } from './useDashboardDate'
 
@@ -14,7 +15,8 @@ import { useDashboardDate } from './useDashboardDate'
  * own, and shows an error card instead of breaking the page.
  *
  * Layout: a narrow left column (Parts 01–03) beside a wider right area (Parts 04–07)
- * from 1280px; below that the parts stack in two columns, then one on phones.
+ * from 1280px; below that the parts stack in two columns, then one on phones. Part 08
+ * (Seed Lots & QC) runs the full width underneath.
  */
 export function DashboardPage() {
   const { canModule } = useAuth()
@@ -29,6 +31,7 @@ export function DashboardPage() {
     channels: canModule('sales'),
     varieties: canModule('stock'),
     operations: canModule('dispatch') || canModule('accounts') || canModule('insights'),
+    qc: canModule('stock') || canModule('purchasing'),
   }
 
   return (
@@ -47,6 +50,8 @@ export function DashboardPage() {
         {show.varieties && <TopVarietiesPanel date={date} />}
         {show.operations && <OperationsPanel date={date} className="md:col-span-2" />}
       </div>
+
+      {show.qc && <SeedLotsQcPanel date={date} className="xl:col-span-2" />}
     </div>
   )
 }

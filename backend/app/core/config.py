@@ -68,6 +68,17 @@ class Settings(BaseSettings):
     #: Slide every date forward on start-up so the demo data stays as fresh as the day it was seeded.
     demo_rolling_dates: bool = False
 
+    @field_validator("database_url")
+    @classmethod
+    def _anchor_sqlite_path(cls, value: str) -> str:
+        """sqlite:///./data/x.db means backend/data/x.db, whatever folder the command runs in."""
+        prefix = "sqlite:///"
+        if value.startswith(prefix) and not value.endswith(":memory:"):
+            path = Path(value[len(prefix) :])
+            if not path.is_absolute():
+                return f"{prefix}{(BACKEND_DIR / path).resolve().as_posix()}"
+        return value
+
     @field_validator("cors_origins", mode="before")
     @classmethod
     def _split_origins(cls, value: object) -> object:

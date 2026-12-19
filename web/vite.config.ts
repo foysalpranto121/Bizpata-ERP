@@ -27,18 +27,19 @@ function dropMockWorker(useMocks: boolean): Plugin {
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '')
   const useMocks = env.VITE_USE_MOCKS === 'true'
-  // With mocks off, the dev server forwards API calls to the real backend (see .env.example).
-  const proxyTarget = useMocks ? undefined : env.API_PROXY_TARGET
+  // With mocks off, or with some modules live (hybrid demo, VITE_LIVE_MODULES), the dev and
+  // preview servers forward API calls to the real backend (see .env.example).
+  const hybrid = useMocks && (env.VITE_LIVE_MODULES ?? '').trim() !== ''
+  const proxyTarget = !useMocks || hybrid ? env.API_PROXY_TARGET : undefined
+  const proxy = proxyTarget ? { '/api': proxyTarget, '/health': proxyTarget } : undefined
 
   return {
     plugins: [react(), tailwindcss(), dropMockWorker(useMocks)],
     resolve: {
       alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
     },
-    server: {
-      port: 5173,
-      proxy: proxyTarget ? { '/api': proxyTarget, '/health': proxyTarget } : undefined,
-    },
+    server: { port: 5173, proxy },
+    preview: { proxy },
     build: {
       // The demo build carries the whole demo server (about 700 kB, loaded once) in one file; the real build has none.
       chunkSizeWarningLimit: useMocks ? 800 : 500,

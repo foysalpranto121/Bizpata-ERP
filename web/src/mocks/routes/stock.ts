@@ -38,7 +38,7 @@ import { check, costFor, fail, list, phoneFor, requirePermission, route, supplie
 import { COST_PER_KG } from '../seed'
 import { cropName } from './masters'
 
-const lotRef = (l: LotRec, lang: Lang) => {
+export const lotRef = (l: LotRec, lang: Lang) => {
   const v = variety(l.varietyId)
   return { id: l.id, lotNo: l.lotNo, variety: v.name, crop: cropName(v.cropId, lang) }
 }

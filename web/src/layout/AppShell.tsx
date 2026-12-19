@@ -1,6 +1,7 @@
 import { X } from 'lucide-react'
 import { useRef, useState, type MouseEvent } from 'react'
 import { Outlet } from 'react-router'
+import { anyLive } from '@/api/live'
 import { useSession } from '@/auth/context'
 import { AgentLauncher } from '@/features/agent/AgentLauncher'
 import { useI18n } from '@/i18n/context'
@@ -72,12 +73,19 @@ export function AppShell() {
   )
 }
 
-/** Says plainly that the numbers are demo data, without covering any content. */
+/**
+ * Says plainly that the numbers are demo data, without covering any content. In the hybrid
+ * demo (VITE_LIVE_MODULES) it says which module runs on the live server instead.
+ */
 function DemoStrip() {
   const { t } = useI18n()
+  const hybrid = anyLive()
   return (
-    <p role="note" className="-mx-3 -mt-3 mb-3 bg-ink px-3 py-1 text-center text-[11px] font-medium text-white lg:-mx-4 lg:-mt-4 lg:mb-4">
-      {t('app.demoBanner')}
+    <p
+      role="note"
+      className={`-mx-3 -mt-3 mb-3 px-3 py-1 text-center text-[11px] font-medium text-white lg:-mx-4 lg:-mt-4 lg:mb-4 ${hybrid ? 'bg-primary' : 'bg-ink'}`}
+    >
+      {t(hybrid ? 'app.hybridBanner' : 'app.demoBanner')}
     </p>
   )
 }

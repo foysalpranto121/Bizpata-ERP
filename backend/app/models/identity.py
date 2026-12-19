@@ -31,9 +31,7 @@ class Role(TimestampMixin, Base):
     id: Mapped[str] = mapped_column(String(40), primary_key=True)
     name: Mapped[str] = mapped_column(String(80), unique=True)
 
-    permissions: Mapped[list["RolePermission"]] = relationship(
-        back_populates="role", cascade="all, delete-orphan", lazy="selectin"
-    )
+    permissions: Mapped[list["RolePermission"]] = relationship(back_populates="role", cascade="all, delete-orphan", lazy="selectin")
 
 
 class RolePermission(Base):

@@ -3,6 +3,7 @@ import { useState, type FormEvent } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router'
 import { ApiError } from '@/api/client'
 import { errorMessage } from '@/api/errorMessage'
+import { anyLive } from '@/api/live'
 import logo from '@/assets/bizpata-logo.png'
 import { Button } from '@/components/Button'
 import { LanguageSwitch } from '@/components/LanguageSwitch'
@@ -18,6 +19,8 @@ const DEMO_PEOPLE = [
   ['nasrin', 'login.demo.callHead'],
   ['mahmuda', 'login.demo.accounts'],
   ['selina', 'login.demo.hr'],
+  ['rubina', 'login.demo.qc'],
+  ['karim', 'login.demo.store'],
 ] as const
 
 /** Staff log in with login and password (FR-PLT-01) and see that activity is recorded (FR-PLT-12). */
@@ -102,7 +105,8 @@ export function LoginPage() {
           </p>
           {USING_MOCKS && (
             <div className="mt-3 text-center text-[11px] text-ink-3">
-              <p>{t('login.demo')}</p>
+              {/* Sign-in goes to the real backend in the hybrid demo, where only the password "demo" works. */}
+              <p>{t(anyLive() ? 'login.demoLive' : 'login.demo')}</p>
               <div className="mt-2 flex flex-wrap justify-center gap-1.5">
                 {DEMO_PEOPLE.map(([id, label]) => (
                   <button

@@ -1,0 +1,15 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Local settings and data
+.env
+data/*.db
+data/*.db-wal
+data/*.db-shm
+openapi.json

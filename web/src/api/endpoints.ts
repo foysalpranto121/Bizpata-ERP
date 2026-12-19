@@ -115,6 +115,13 @@ export const insightsApi = {
   undo: (changeId: string) => post<T.AiChange>(`/api/insights/ai/changes/${id(changeId)}/undo`),
 }
 
+// ---------------------------------------------------------------- seed lots & QC (FR-PUR-05 to 07)
+
+/** The dashboard's Seed Lots & QC panel. Served by the FastAPI backend when VITE_LIVE_MODULES has lots-qc. */
+export const qcApi = {
+  overview: (asOf?: IsoDate) => get<T.QcOverview>('/api/qc/overview', asOf ? { date: asOf } : undefined),
+}
+
 // ---------------------------------------------------------------- masters (FR-MST-01 to 05)
 
 export const mastersApi = {
